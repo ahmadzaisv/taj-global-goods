@@ -16,7 +16,7 @@ window.I18N = {
     shop_sub: "Set the pounds, add to your order, then send it to us in one tap.",
     search_ph: "Search fruits…", f_all: "All", f_bulk: "Bulk price",
     sort_label: "Sort", sort_feat: "Featured", sort_low: "Price: low to high", sort_high: "Price: high to low", sort_az: "Name A–Z",
-    per_lb: "/ lb", sec_dried: "Dried fruits", lb: "lb", bulk_label: "Bulk", add: "Add", added: "Added to your order", view: "Details",
+    per_lb: "/ lb", sec_dried: "Dried fruits", lb: "lb", bulk_label: "Bulk", add: "Add", added: "Added to your order", view: "View details",
     no_results: "No fruit matches your search.", photo_soon: "Photo coming soon", qty: "Pounds",
     cart_title: "Your order", cart_empty: "Your order is empty. Add some fruits to start.", cart_items: "items",
     subtotal: "Estimated total",
@@ -50,7 +50,19 @@ window.I18N = {
     footer_rights: "All rights reserved.", footer_valid: "Prices valid from {d}", top: "Back to top", wa_float: "Order on WhatsApp",
     msg_hello: "Hello Taj Global Goods, I would like to order:", msg_total: "Estimated total", msg_name: "Name", msg_phone: "Phone",
     msg_note: "Note", msg_whole: "Wholesale quote request", msg_business: "Business", msg_items: "Items", order_no: "Order",
-    sent_ok: "Your message is ready - press Send in WhatsApp or your email app."
+    sent_ok: "Your message is ready - press Send in WhatsApp or your email app.",
+    skip: "Skip to content", home: "Home", quick_add: "Add 1 lb",
+    p_add: "Add to order", p_now: "Order now", p_ask: "Ask on WhatsApp", p_share: "Share", p_copied: "Link copied", p_total: "Total",
+    p_f1: "Sold by the pound: from half a pound", p_f2: "Shops and restaurants: ask for a wholesale price",
+    p_f3: "Pickup or delivery: we confirm when we reply", p_details: "Details",
+    d_en: "English name", d_ps: "Pashto name", d_fa: "Dari name", d_unit: "Sold by", lb_word: "pound (lb)",
+    d_price: "Price per pound", d_valid: "Prices valid from", p_related: "More dried fruits", p_back: "All fruits",
+    qr_title: "Scan to order", qr_sub: "Point your phone camera at the code.",
+    qr_page_t: "Open on your phone", qr_page_d: "Scan the code with your phone camera to open this page.",
+    qr_dl: "Download QR code", copy_link: "Copy link", share_title: "Share our shop",
+    share_sub: "Scan the code or send the link to family and friends.", foot_scan: "Scan to visit",
+    price_table: "Price list", th_price: "Per lb", bulk_ask: "Bigger orders and full boxes: ask us for a wholesale price.",
+    msg_ask: "Hello Taj Global Goods, I have a question about {n}:"
   },
 
   ps: {
@@ -69,7 +81,7 @@ window.I18N = {
     shop_sub: "پاونډونه وټاکئ، فرمایش ته یې ور زیات کړئ، بیا یې په یوه ټک موږ ته راولېږئ.",
     search_ph: "مېوه ولټوئ…", f_all: "ټول", f_bulk: "عمده بیه",
     sort_label: "ترتیب", sort_feat: "غوره شوي", sort_low: "بیه: له ټیټې تر لوړې", sort_high: "بیه: له لوړې تر ټیټې", sort_az: "د نوم له مخې",
-    per_lb: "/ پاونډ", sec_dried: "وچه مېوه", lb: "پاونډ", bulk_label: "عمده", add: "ور زیات کړئ", added: "فرمایش ته ور زیات شو", view: "معلومات",
+    per_lb: "/ پاونډ", sec_dried: "وچه مېوه", lb: "پاونډ", bulk_label: "عمده", add: "ور زیات کړئ", added: "فرمایش ته ور زیات شو", view: "جزییات وګورئ",
     no_results: "ستاسو له لټون سره هېڅ مېوه سمون نه خوري.", photo_soon: "عکس ژر راځي", qty: "پاونډ",
     cart_title: "ستاسو فرمایش", cart_empty: "فرمایش مو تش دی. د پیل لپاره څو مېوې ور زیاتې کړئ.", cart_items: "توکي",
     subtotal: "اټکلي ټوله بیه",
@@ -103,7 +115,19 @@ window.I18N = {
     footer_rights: "ټول حقونه خوندي دي.", footer_valid: "د بیو نېټه: {d}", top: "پورته", wa_float: "په WhatsApp فرمایش",
     msg_hello: "سلام Taj Global Goods، زه غواړم دا توکي واخلم:", msg_total: "اټکلي ټوله بیه", msg_name: "نوم", msg_phone: "تلیفون",
     msg_note: "یادونه", msg_whole: "د عمده بیې غوښتنه", msg_business: "دوکان یا شرکت", msg_items: "توکي", order_no: "فرمایش",
-    sent_ok: "پیغام مو چمتو دی، په WhatsApp یا ایمیل کې Send ووهئ."
+    sent_ok: "پیغام مو چمتو دی، په WhatsApp یا ایمیل کې Send ووهئ.",
+    skip: "مطلب ته ورشئ", home: "کور پاڼه", quick_add: "یو پاونډ ور زیات کړئ",
+    p_add: "فرمایش ته ور زیات کړئ", p_now: "همدا اوس فرمایش ورکړئ", p_ask: "په WhatsApp کې پوښتنه وکړئ", p_share: "شریک یې کړئ", p_copied: "لینک کاپي شو", p_total: "ټوله بیه",
+    p_f1: "د پاونډ په حساب پلورل کېږي، له نیم پاونډ څخه", p_f2: "دوکانونه او رستورانتونه: د عمده بیې پوښتنه وکړئ",
+    p_f3: "اخیستل یا رسول: په ځواب کې یې درته وایو", p_details: "جزییات",
+    d_en: "انګلیسي نوم", d_ps: "پښتو نوم", d_fa: "دري نوم", d_unit: "د پلور واحد", lb_word: "پاونډ (lb)",
+    d_price: "د یو پاونډ بیه", d_valid: "د بیو نېټه", p_related: "نورې وچې مېوې", p_back: "ټولې مېوې",
+    qr_title: "د فرمایش لپاره سکن کړئ", qr_sub: "د موبایل کامره کوډ ته ونیسئ.",
+    qr_page_t: "په موبایل یې پرانیزئ", qr_page_d: "د موبایل په کامره کوډ سکن کړئ، دا پاڼه به پرانیستل شي.",
+    qr_dl: "QR کوډ ډاونلوډ کړئ", copy_link: "لینک کاپي کړئ", share_title: "زموږ دوکان له نورو سره شریک کړئ",
+    share_sub: "کوډ سکن کړئ یا لینک خپلې کورنۍ او ملګرو ته ولېږئ.", foot_scan: "د لیدو لپاره سکن کړئ",
+    price_table: "د بیو لیست", th_price: "د پاونډ بیه", bulk_ask: "لوی فرمایشونه او بشپړ بکسونه: له موږ څخه د عمده بیې پوښتنه وکړئ.",
+    msg_ask: "سلام Taj Global Goods، د {n} په اړه پوښتنه لرم:"
   },
 
   fa: {
@@ -122,7 +146,7 @@ window.I18N = {
     shop_sub: "مقدار پوند را تعیین کنید، به فرمایش اضافه کنید و با یک کلیک برای ما بفرستید.",
     search_ph: "جستجوی میوه…", f_all: "همه", f_bulk: "قیمت عمده",
     sort_label: "ترتیب", sort_feat: "منتخب", sort_low: "قیمت: از کم به زیاد", sort_high: "قیمت: از زیاد به کم", sort_az: "به ترتیب نام",
-    per_lb: "/ پوند", sec_dried: "میوه خشک", lb: "پوند", bulk_label: "عمده", add: "اضافه کنید", added: "به فرمایش اضافه شد", view: "معلومات",
+    per_lb: "/ پوند", sec_dried: "میوه خشک", lb: "پوند", bulk_label: "عمده", add: "اضافه کنید", added: "به فرمایش اضافه شد", view: "جزئیات را ببینید",
     no_results: "هیچ میوه‌ای با جستجوی شما پیدا نشد.", photo_soon: "عکس به‌زودی", qty: "پوند",
     cart_title: "فرمایش شما", cart_empty: "فرمایش شما خالی است. برای شروع چند میوه اضافه کنید.", cart_items: "قلم",
     subtotal: "مجموع تخمینی",
@@ -156,6 +180,18 @@ window.I18N = {
     footer_rights: "تمام حقوق محفوظ است.", footer_valid: "قیمت‌ها از {d}", top: "بالا", wa_float: "فرمایش در WhatsApp",
     msg_hello: "سلام Taj Global Goods، می‌خواهم این‌ها را فرمایش بدهم:", msg_total: "مجموع تخمینی", msg_name: "نام", msg_phone: "تیلفون",
     msg_note: "یادداشت", msg_whole: "درخواست قیمت عمده", msg_business: "دکان یا شرکت", msg_items: "اقلام", order_no: "فرمایش",
-    sent_ok: "پیام شما آماده است، در WhatsApp یا ایمیل Send را بزنید."
+    sent_ok: "پیام شما آماده است، در WhatsApp یا ایمیل Send را بزنید.",
+    skip: "رفتن به محتوا", home: "صفحه اصلی", quick_add: "یک پوند اضافه کنید",
+    p_add: "به فرمایش اضافه کنید", p_now: "همین حالا فرمایش بدهید", p_ask: "در WhatsApp بپرسید", p_share: "شریک کنید", p_copied: "لینک کاپی شد", p_total: "مجموع",
+    p_f1: "به حساب پوند فروخته می‌شود، از نیم پوند به بالا", p_f2: "دکان‌ها و رستورانت‌ها: قیمت عمده را بپرسید",
+    p_f3: "گرفتن یا رساندن: در جواب برایتان می‌گوییم", p_details: "جزئیات",
+    d_en: "نام انگلیسی", d_ps: "نام پشتو", d_fa: "نام دری", d_unit: "واحد فروش", lb_word: "پوند (lb)",
+    d_price: "قیمت یک پوند", d_valid: "قیمت‌ها از", p_related: "میوه‌های خشک دیگر", p_back: "همه میوه‌ها",
+    qr_title: "برای فرمایش اسکن کنید", qr_sub: "کامره موبایل را به طرف کد بگیرید.",
+    qr_page_t: "در موبایل باز کنید", qr_page_d: "کد را با کامره موبایل اسکن کنید تا این صفحه باز شود.",
+    qr_dl: "کد QR را دانلود کنید", copy_link: "لینک را کاپی کنید", share_title: "دکان ما را با دیگران شریک کنید",
+    share_sub: "کد را اسکن کنید یا لینک را برای خانواده و دوستان خود بفرستید.", foot_scan: "برای دیدن اسکن کنید",
+    price_table: "لست قیمت‌ها", th_price: "قیمت فی پوند", bulk_ask: "فرمایش‌های بزرگ و کارتن‌های کامل: قیمت عمده را از ما بپرسید.",
+    msg_ask: "سلام Taj Global Goods، در باره {n} سوال دارم:"
   }
 };

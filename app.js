@@ -1,14 +1,23 @@
-/* Taj Global Goods - site behaviour. Data comes from data.js (build_site.py), text from i18n.js. */
+/* Taj Global Goods - site behaviour. Data comes from data.js (build_site.py), text from i18n.js.
+   One script for every page: the home page (body without data-page) and the fruit pages
+   (body data-page="product" data-id="..." data-root="../../"). Parts a page lacks are skipped. */
 (function () {
   "use strict";
   var D = window.TAJ, L = window.I18N, B = D.biz, P = D.products;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var on = function (s, ev, fn) { var el = typeof s === "string" ? $(s) : s; if (el) el.addEventListener(ev, fn); return el; };
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem("taj_" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem("taj_" + k, JSON.stringify(v)); } catch (e) {} }
   };
   document.documentElement.classList.add("js");
+  var body = document.body;
+  var R = body.getAttribute("data-root") || "";          // path back to the site root
+  var PAGE = body.getAttribute("data-page") || "home";
+  var byId = {}; P.forEach(function (p) { byId[p.id] = p; });
+  var CUR = PAGE === "product" ? byId[body.getAttribute("data-id")] : null;
+  var SITE = (B.website || "").replace(/\/?$/, "/");
 
   /* ---------- language ---------- */
   var lang = store.get("lang", null);
@@ -23,12 +32,18 @@
   }
   function name(p) { return lang === "ps" ? p.ps : lang === "fa" ? p.fa : p.en; }
   function altName(p) { return lang === "en" ? (p.ps === p.fa ? p.fa : p.ps + " · " + p.fa) : p.en; }
+  // name in messages to the shop: English plus the Pashto name for Pashto readers, the Dari name otherwise
+  function msgName(p) { return p.en + " (" + (lang === "ps" ? p.ps : p.fa) + ")"; }
+  function about(p) { return (p.about && (p.about[lang] || p.about.en)) || ""; }
   // LRI ... PDI keeps "$3.25" in the right order inside Pashto/Dari (RTL) text
   function money(n) { return "⁦$" + (Math.round(n * 100) / 100).toFixed(2) + "⁩"; }
   function qtyText(q) { return (Math.round(q * 100) / 100).toString(); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function pic(p) { return p.img || "brand/icon.svg"; }
+  function pic(p) { return R + (p.img || "brand/icon.svg"); }
+  function pageUrl(p) { return R + p.url; }
+  function fullUrl(p) { return SITE + p.url; }
   function waLink(text) { return "https://wa.me/" + B.wa + (text ? "?text=" + encodeURIComponent(text) : ""); }
+  function plainUrl(u) { return u.replace(/^https?:\/\//, "").replace(/\/$/, ""); }
 
   function applyLang() {
     var h = document.documentElement;
@@ -41,19 +56,32 @@
     $$("[data-ph]").forEach(function (el) { el.placeholder = t(el.getAttribute("data-ph")); });
     $$(".lang button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang") === lang); b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang); });
     var min = Math.min.apply(null, P.map(function (p) { return p.price; }));
-    $("#heroFrom").textContent = t("hero_from", { p: money(min) + " " + t("per_lb") });
+    if ($("#heroFrom")) $("#heroFrom").textContent = t("hero_from", { p: money(min) + " " + t("per_lb") });
     $("#validFrom").textContent = t("footer_valid", { d: D.validFrom });
-    renderGrid(); renderBulk(); renderCart();
-    if (openId) fillModal(openId, false);
+    if ($("#waFloat")) $("#waFloat").href = waLink(CUR ? t("msg_ask", { n: msgName(CUR) }) + "\n" + fullUrl(CUR) : t("msg_hello"));
+    if ($("#grid")) renderGrid();
+    if ($("#bulkRows")) renderBulk();
+    if (CUR) renderProduct();
+    renderCart();
   }
   $$(".lang button").forEach(function (b) {
     b.addEventListener("click", function () { lang = b.getAttribute("data-lang"); store.set("lang", lang); applyLang(); });
   });
 
-  /* ---------- static parts from data ---------- */
-  function fillStatic() {
+  /* ---------- parts every page has (footer, share) ---------- */
+  function fillShared() {
     var addr = B.street + ", " + B.city;
     var mapQ = encodeURIComponent(B.name + ", " + addr);
+    $("#footContact").innerHTML =
+      '<a href="tel:' + B.tel[0] + '"><svg class="ic"><use href="#i-phone"/></svg><bdi>' + esc(B.phones[0]) + "</bdi></a>" +
+      '<a href="mailto:' + B.email + '"><svg class="ic"><use href="#i-mail"/></svg><bdi>' + esc(B.email) + "</bdi></a>" +
+      '<a href="https://www.google.com/maps/search/?api=1&query=' + mapQ + '" target="_blank" rel="noopener"><svg class="ic"><use href="#i-pin"/></svg><bdi>' + esc(addr) + "</bdi></a>";
+    $("#year").textContent = new Date().getFullYear();
+  }
+
+  /* ---------- home page: parts made from data ---------- */
+  function fillHome() {
+    var addr = B.street + ", " + B.city;
     $("#heroCall").href = "tel:" + B.tel[0];
     $("#heroCall span").textContent = B.phones[0];
     var withImg = P.filter(function (p) { return p.img; });
@@ -73,12 +101,9 @@
       return '<a href="tel:' + B.tel[i] + '">' + esc(ph) + (ph === B.whatsapp ? " <small>WhatsApp</small>" : "") + "</a>";
     }).join("");
     $("#cEmail").href = "mailto:" + B.email; $("#cEmail").textContent = B.email;
-    $("#cWa").href = waLink(); $("#waFloat").href = waLink(t("msg_hello"));
-    $("#footContact").innerHTML =
-      '<a href="tel:' + B.tel[0] + '"><svg class="ic"><use href="#i-phone"/></svg><bdi>' + esc(B.phones[0]) + "</bdi></a>" +
-      '<a href="mailto:' + B.email + '"><svg class="ic"><use href="#i-mail"/></svg><bdi>' + esc(B.email) + "</bdi></a>" +
-      '<a href="https://www.google.com/maps/search/?api=1&query=' + mapQ + '" target="_blank" rel="noopener"><svg class="ic"><use href="#i-pin"/></svg><bdi>' + esc(addr) + "</bdi></a>";
-    $("#year").textContent = new Date().getFullYear();
+    $("#cWa").href = waLink();
+    var su = $("#siteUrl");
+    if (su) { su.href = SITE; su.textContent = plainUrl(SITE); }
     var map = $("#map");
     var loadMap = function () { if (!map.src) map.src = "https://www.google.com/maps?q=" + encodeURIComponent(addr) + "&z=15&output=embed"; };
     if ("IntersectionObserver" in window) {
@@ -86,6 +111,26 @@
       mo.observe(map);
     } else loadMap();
   }
+
+  /* ---------- share / copy a link ---------- */
+  function copyText(text) {
+    var done = function () { toast(t("p_copied")); };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { fallback(); }); return; }
+    fallback();
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { window.prompt("", text); }
+      ta.remove();
+    }
+  }
+  function share(title, text, url) {
+    if (navigator.share) { navigator.share({ title: title, text: text, url: url }).catch(function () {}); return; }
+    copyText(url);
+  }
+  on("#shareSite", "click", function () { share(B.name, t("share_sub"), SITE); });
+  on("#copySite", "click", function () { copyText(SITE); });
 
   /* ---------- stepper ---------- */
   function stepper(value, onChange, small) {
@@ -111,8 +156,43 @@
     return w;
   }
 
-  /* ---------- shop ---------- */
-  var cardQty = {}, filter = "all", sort = "feat", query = "";
+  /* ---------- product card: the whole card opens the fruit's own page ---------- */
+  function cardEl(p, i) {
+    var c = document.createElement("article");
+    c.className = "card";
+    var href = pageUrl(p);
+    c.innerHTML =
+      '<div class="ph">' +
+      (p.img ? '<img class="main" src="' + pic(p) + '" alt="' + esc(p.en) + '" loading="lazy" width="720" height="720">' +
+               (p.alt ? '<img class="alt" src="' + R + p.alt + '" alt="" loading="lazy" width="720" height="720">' : "")
+             : '<span class="soon"><img src="' + R + 'brand/icon.svg" alt=""><em>' + esc(t("photo_soon")) + "</em></span>") +
+      '<span class="view">' + esc(t("view")) + '<svg class="ic flip"><use href="#i-arrow"/></svg></span></div>' +
+      (p.bulk ? '<span class="ribbon">' + esc(t("bulk_label")) + "</span>" : "") +
+      '<div class="body"><h3><a class="stretch" href="' + href + '">' + esc(name(p)) + "</a></h3>" +
+      '<p class="local" dir="' + (lang === "en" ? "rtl" : "ltr") + '">' + esc(altName(p)) + "</p>" +
+      '<div class="card-row"><div class="price"><b>' + money(p.price) + '</b><span class="u">' + esc(t("per_lb")) + "</span>" +
+      (p.bulk ? '<span class="bulk">' + esc(t("bulk_label")) + " <bdi>" + money(p.bulk) + "</bdi></span>" : "") + "</div>" +
+      '<button type="button" class="qadd" aria-label="' + esc(t("quick_add") + ": " + name(p)) + '"><svg class="ic"><use href="#i-plus"/></svg><span>' + esc(t("add")) + "</span></button></div></div>";
+    var add = $(".qadd", c);
+    add.addEventListener("click", function () {
+      addToCart(p.id, 1);
+      add.classList.add("done"); $("use", add).setAttribute("href", "#i-check");
+      setTimeout(function () { add.classList.remove("done"); $("use", add).setAttribute("href", "#i-plus"); }, 1400);
+    });
+    c.style.transitionDelay = Math.min(i, 7) * 60 + "ms";
+    return c;
+  }
+  function placeCards(box, list) {
+    box.innerHTML = "";
+    list.forEach(function (p, i) {
+      var c = cardEl(p, i);
+      box.appendChild(c);
+      if (seen || !cardObserver) c.classList.add("in"); else cardObserver.observe(c);
+    });
+  }
+
+  /* ---------- shop (home) ---------- */
+  var filter = "all", sort = "feat", query = "", seen = false, cardObserver = null;
   function renderGrid() {
     var q = query.trim().toLowerCase();
     var list = P.filter(function (p) {
@@ -123,46 +203,14 @@
     if (sort === "low") list.sort(function (a, b) { return a.price - b.price; });
     if (sort === "high") list.sort(function (a, b) { return b.price - a.price; });
     if (sort === "az") list.sort(function (a, b) { return name(a).localeCompare(name(b), lang); });
-    var grid = $("#grid");
-    grid.innerHTML = "";
-    list.forEach(function (p, i) {
-      var c = document.createElement("article");
-      c.className = "card";
-      c.innerHTML =
-        '<button type="button" class="ph" aria-label="' + esc(t("view") + ": " + name(p)) + '">' +
-        (p.img ? '<img src="' + p.img + '" alt="' + esc(p.en) + '" loading="lazy" width="720" height="720">'
-               : '<span class="soon"><img src="brand/icon.svg" alt=""><em>' + esc(t("photo_soon")) + "</em></span>") +
-        '<span class="view">' + esc(t("view")) + "</span></button>" +
-        '<span class="num">' + (p.n < 10 ? "0" : "") + p.n + "</span>" +
-        (p.bulk ? '<span class="ribbon">' + esc(t("bulk_label")) + "</span>" : "") +
-        '<div class="body"><h3>' + esc(name(p)) + "</h3>" +
-        '<p class="local" dir="' + (lang === "en" ? "rtl" : "ltr") + '">' + esc(altName(p)) + "</p>" +
-        '<div class="price"><b>' + money(p.price) + '</b><span class="u">' + esc(t("per_lb")) + "</span>" +
-        (p.bulk ? '<span class="bulk">' + esc(t("bulk_label")) + " <bdi>" + money(p.bulk) + "</bdi></span>" : "") + "</div>" +
-        '<div class="buy"></div></div>';
-      var buy = $(".buy", c);
-      buy.appendChild(stepper(cardQty[p.id] || 1, function (v) { cardQty[p.id] = v; }));
-      var add = document.createElement("button");
-      add.type = "button"; add.className = "btn add";
-      add.innerHTML = '<svg class="ic"><use href="#i-plus"/></svg><span>' + esc(t("add")) + "</span>";
-      add.addEventListener("click", function () {
-        addToCart(p.id, cardQty[p.id] || 1);
-        add.classList.add("done"); $("use", add).setAttribute("href", "#i-check");
-        setTimeout(function () { add.classList.remove("done"); $("use", add).setAttribute("href", "#i-plus"); }, 1400);
-      });
-      buy.appendChild(add);
-      $(".ph", c).addEventListener("click", function () { openModal(p.id); });
-      c.style.transitionDelay = Math.min(i, 7) * 60 + "ms";
-      grid.appendChild(c);
-      if (seen) c.classList.add("in"); else cardObserver && cardObserver.observe(c);
-    });
+    placeCards($("#grid"), list);
     $("#noResults").hidden = list.length > 0;
   }
-  var seen = false, cardObserver = null;
-  $("#q").addEventListener("input", function (e) { query = e.target.value; renderGrid(); });
-  $("#sort").addEventListener("change", function (e) { sort = e.target.value; renderGrid(); });
+  on("#q", "input", function (e) { query = e.target.value; renderGrid(); });
+  on("#sort", "change", function (e) { sort = e.target.value; renderGrid(); });
+  var anyBulk = P.some(function (p) { return p.bulk; });
   // the "bulk price" filter only makes sense while some product has a bulk price
-  if (!P.some(function (p) { return p.bulk; })) $(".chips").hidden = true;
+  if ($(".chips") && !anyBulk) $(".chips").hidden = true;
   $$(".chip").forEach(function (ch) {
     ch.addEventListener("click", function () {
       filter = ch.getAttribute("data-filter");
@@ -172,23 +220,108 @@
   });
 
   function renderBulk() {
-    $("#bulkRows").innerHTML = P.map(function (p) {
-      return "<tr><td>" + esc(name(p)) + '<span class="loc">' + esc(altName(p)) + "</span></td>" +
-        '<td class="m">' + money(p.price) + "</td>" +
-        "<td>" + (p.bulk ? '<span class="m best">' + money(p.bulk) + "</span>" : '<span class="ask">' + esc(t("ask")) + "</span>") + "</td></tr>";
+    var link = function (p) { return '<a href="' + pageUrl(p) + '">' + esc(name(p)) + '</a><span class="loc">' + esc(altName(p)) + "</span>"; };
+    if (anyBulk) {
+      $("#bulkTitle").textContent = t("bulk_table");
+      $("#bulkHead").innerHTML = "<tr><th>" + esc(t("th_item")) + "</th><th>" + esc(t("th_retail")) + "</th><th>" + esc(t("th_bulk")) + "</th></tr>";
+      $("#bulkRows").innerHTML = P.map(function (p) {
+        return "<tr><td>" + link(p) + '</td><td class="m">' + money(p.price) + "</td>" +
+          "<td>" + (p.bulk ? '<span class="m best">' + money(p.bulk) + "</span>" : '<span class="ask">' + esc(t("ask")) + "</span>") + "</td></tr>";
+      }).join("");
+    } else {
+      // no bulk prices yet: a clean two-column price list, and the wholesale ask below it
+      $("#bulkTitle").textContent = t("price_table");
+      $("#bulkHead").innerHTML = "<tr><th>" + esc(t("th_item")) + "</th><th>" + esc(t("th_price")) + "</th></tr>";
+      $("#bulkRows").innerHTML = P.map(function (p) {
+        return "<tr><td>" + link(p) + '</td><td class="m best">' + money(p.price) + "</td></tr>";
+      }).join("");
+    }
+    $("#bulkNote").textContent = t("bulk_ask");
+  }
+
+  /* ---------- fruit page ---------- */
+  var ppQty = 1;
+  function renderProduct() {
+    var p = CUR, sec = /dried/i.test(p.section) ? t("sec_dried") : p.section;
+    document.title = name(p) + " · " + B.name;
+    $("#ppCrumb").textContent = name(p);
+    $("#ppKicker").textContent = sec;
+    $("#ppTitle").textContent = name(p);
+    $("#ppLocal").textContent = altName(p);
+    $("#ppLocal").dir = lang === "en" ? "rtl" : "ltr";
+    $("#ppPrice").textContent = money(p.price);
+    $("#ppAbout").textContent = about(p);
+    var st = $("#ppStep"), ns = stepper(ppQty, function (v) { ppQty = v; $("#ppTotal").textContent = money(v * p.price); });
+    ns.id = "ppStep"; st.parentNode.replaceChild(ns, st);
+    $("#ppTotal").textContent = money(ppQty * p.price);
+    var rows = [["d_en", p.en, "ltr"], ["d_ps", p.ps, "rtl"], ["d_fa", p.fa, "rtl"],
+                ["d_unit", t("lb_word")], ["d_price", money(p.price) + " " + t("per_lb")]];
+    if (p.bulk) rows.push(["th_bulk", money(p.bulk) + " " + t("per_lb")]);
+    if (D.validFrom) rows.push(["d_valid", D.validFrom, "ltr"]);
+    $("#ppDetails").innerHTML = rows.map(function (r) {
+      return "<div><dt>" + esc(t(r[0])) + "</dt><dd" + (r[2] ? ' dir="' + r[2] + '"' : "") + ">" + esc(r[1]) + "</dd></div>";
     }).join("");
+    $("#ppAsk").href = waLink(t("msg_ask", { n: msgName(p) }) + "\n" + fullUrl(p));
+    // four other fruits, starting after this one, so every page shows a different set
+    var k = P.indexOf(p), rel = [];
+    for (var j = 1; j < P.length && rel.length < 4; j++) rel.push(P[(k + j) % P.length]);
+    placeCards($("#related"), rel);
+    $("#bbName").textContent = name(p);
+    $("#bbPrice").textContent = money(p.price) + " " + t("per_lb");
+  }
+  function initProduct() {
+    var p = CUR;
+    on("#ppAdd", "click", function () { addToCart(p.id, ppQty); });
+    on("#ppNow", "click", function () { addToCart(p.id, ppQty, true); openCart(); });
+    on("#bbAdd", "click", function () { addToCart(p.id, ppQty); });
+    on("#ppShare", "click", function () { share(name(p) + " · " + B.name, name(p) + " - " + money(p.price).replace(/[⁦⁩]/g, "") + " " + t("per_lb"), fullUrl(p)); });
+    // photos: swipe on phones, arrows and thumbnails on computers
+    var track = $("#ppTrack"), slides = $$(".pp-slide", track), thumbs = $$("#ppThumbs button"), cur = 0;
+    function mark(i) {
+      cur = i;
+      thumbs.forEach(function (b, n) { b.classList.toggle("on", n === i); });
+      if ($("#ppCount")) $("#ppCount").textContent = (i + 1) + " / " + slides.length;
+    }
+    function go(i) {
+      i = (i + slides.length) % slides.length;
+      track.scrollTo({ left: slides[i].offsetLeft, behavior: "smooth" });
+      mark(i);
+    }
+    thumbs.forEach(function (b, n) { b.addEventListener("click", function () { go(n); }); });
+    on("#ppPrev", "click", function () { go(cur - 1); });
+    on("#ppNext", "click", function () { go(cur + 1); });
+    var tick;
+    track.addEventListener("scroll", function () {
+      clearTimeout(tick);
+      tick = setTimeout(function () { var i = Math.round(track.scrollLeft / track.clientWidth); if (i !== cur && slides[i]) mark(i); }, 60);
+    }, { passive: true });
+    track.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }
+    });
+    // phones: a small buy bar slides up once the big buttons are out of sight
+    // (checked on every scroll: an observer misses a jump straight back to the top)
+    var bar = $("#buybar"), addBtn = $("#ppAdd"), barTick = false;
+    function barCheck() {
+      barTick = false;
+      bar.classList.toggle("show", addBtn.getBoundingClientRect().bottom < 0);
+    }
+    if (bar && addBtn) {
+      window.addEventListener("scroll", function () { if (!barTick) { barTick = true; requestAnimationFrame(barCheck); } }, { passive: true });
+      window.addEventListener("resize", barCheck);
+      barCheck();
+    }
   }
 
   /* ---------- cart ---------- */
   var cart = store.get("cart", {});
-  Object.keys(cart).forEach(function (id) { if (!P.some(function (p) { return p.id === id; }) || !(cart[id] > 0)) delete cart[id]; });
-  var byId = {}; P.forEach(function (p) { byId[p.id] = p; });
+  Object.keys(cart).forEach(function (id) { if (!byId[id] || !(cart[id] > 0)) delete cart[id]; });
   function save() { store.set("cart", cart); }
-  function addToCart(id, q) {
+  function addToCart(id, q, quiet) {
     cart[id] = Math.round(((cart[id] || 0) + q) * 100) / 100;
     save(); renderCart();
     var b = $("#cartBtn"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
-    toast(t("added") + " · " + name(byId[id]) + " · " + qtyText(q) + " " + t("lb"));
+    if (!quiet) toast(t("added") + " · " + name(byId[id]) + " · " + qtyText(q) + " " + t("lb"));
   }
   function total() { return Object.keys(cart).reduce(function (s, id) { return s + cart[id] * byId[id].price; }, 0); }
   function renderCart() {
@@ -201,8 +334,8 @@
     ids.forEach(function (id) {
       var p = byId[id], row = document.createElement("div");
       row.className = "line";
-      row.innerHTML = '<img src="' + pic(p) + '" alt=""' + (p.img ? "" : ' class="noimg"') + '>' +
-        "<div><h4>" + esc(name(p)) + '</h4><div class="meta"><bdi>' + money(p.price) + "</bdi> " + esc(t("per_lb")) + "</div></div>" +
+      row.innerHTML = '<a href="' + pageUrl(p) + '" tabindex="-1"><img src="' + pic(p) + '" alt=""' + (p.img ? "" : ' class="noimg"') + "></a>" +
+        '<div><h4><a href="' + pageUrl(p) + '">' + esc(name(p)) + '</a></h4><div class="meta"><bdi>' + money(p.price) + "</bdi> " + esc(t("per_lb")) + "</div></div>" +
         '<div class="right"><span class="sum">' + money(cart[id] * p.price) + "</span></div>";
       var right = $(".right", row);
       right.appendChild(stepper(cart[id], function (v) { cart[id] = v; save(); $(".sum", row).textContent = money(v * p.price); $("#cartTotal").textContent = money(total()); }, true));
@@ -234,7 +367,7 @@
     var lines = [t("msg_hello"), t("order_no") + ": " + no, ""];
     Object.keys(cart).forEach(function (id) {
       var p = byId[id];
-      lines.push("• " + p.en + " (" + p.fa + ") - " + qtyText(cart[id]) + " lb × " + money(p.price) + " = " + money(cart[id] * p.price));
+      lines.push("• " + msgName(p) + " - " + qtyText(cart[id]) + " lb × " + money(p.price) + " = " + money(cart[id] * p.price));
     });
     lines.push("", t("msg_total") + ": " + money(total()), "");
     lines.push(t("msg_name") + ": " + $("#oName").value.trim());
@@ -243,22 +376,23 @@
     return lines.join("\n");
   }
   function sent() { var m = $("#cartMsg"); m.className = "form-msg ok"; m.textContent = t("sent_ok"); }
-  $("#sendWa").addEventListener("click", function () {
+  on("#sendWa", "click", function () {
     if (!checkForm()) return;
     window.open(waLink(orderText(orderNo())), "_blank", "noopener"); sent();
   });
-  $("#sendMail").addEventListener("click", function () {
+  on("#sendMail", "click", function () {
     if (!checkForm()) return;
     var no = orderNo();
     location.href = "mailto:" + B.email + "?subject=" + encodeURIComponent(t("order_no") + " " + no + " - " + B.name) + "&body=" + encodeURIComponent(orderText(no));
     sent();
   });
-  $("#printOrder").addEventListener("click", function () {
+  on("#printOrder", "click", function () {
     var no = orderNo(), rows = Object.keys(cart).map(function (id) {
       var p = byId[id];
       return "<tr><td>" + esc(p.en) + " · " + esc(p.fa) + '</td><td class="n">' + qtyText(cart[id]) + ' lb</td><td class="n">' + money(p.price) + '</td><td class="n">' + money(cart[id] * p.price) + "</td></tr>";
     }).join("");
-    $("#printArea").innerHTML = '<img class="logo" src="brand/logo-horizontal.svg" alt="">' +
+    $("#printArea").innerHTML = '<div class="p-head"><img class="logo" src="' + R + 'brand/logo-horizontal.svg" alt="">' +
+      '<div class="p-qr"><img src="' + R + 'brand/qr.svg" alt=""><span>' + esc(plainUrl(SITE)) + "</span></div></div>" +
       "<h1>" + esc(t("cart_title")) + "</h1><p>" + esc(t("order_no")) + ": " + no + " · " + new Date().toLocaleDateString() + "<br>" +
       esc(t("msg_name")) + ": " + esc($("#oName").value) + " · " + esc(t("msg_phone")) + ": " + esc($("#oPhone").value) +
       ($("#oNote").value ? "<br>" + esc(t("msg_note")) + ": " + esc($("#oNote").value) : "") + "</p>" +
@@ -267,10 +401,10 @@
       "<p>" + esc(t("cart_note")) + "</p><p>" + esc(B.name) + " · " + esc(B.street + ", " + B.city) + " · " + B.phones.join(" / ") + " · " + esc(B.email) + "</p>";
     window.print();
   });
-  $("#clearCart").addEventListener("click", function () { cart = {}; save(); renderCart(); });
+  on("#clearCart", "click", function () { cart = {}; save(); renderCart(); });
 
-  /* ---------- drawer / modal ---------- */
-  var lastFocus = null, openId = null;
+  /* ---------- drawer ---------- */
+  var lastFocus = null;
   function show(el) {
     lastFocus = document.activeElement;
     el.hidden = false; requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add("show"); }); });
@@ -282,48 +416,18 @@
   }
   function openCart() { closeMenu(); show($("#overlay")); show($("#drawer")); setTimeout(function () { $("#drawer [data-close]").focus(); }, 60); }
   function closeAll() {
-    ["#drawer", "#overlay", "#modal"].forEach(function (s) { if (!$(s).hidden) hide($(s)); });
-    openId = null; document.body.style.overflow = "";
+    ["#drawer", "#overlay"].forEach(function (s) { if (!$(s).hidden) hide($(s)); });
+    document.body.style.overflow = "";
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
-  $("#cartBtn").addEventListener("click", openCart);
-  $("#overlay").addEventListener("click", closeAll);
+  on("#cartBtn", "click", openCart);
+  on("#overlay", "click", closeAll);
   $$("[data-close]").forEach(function (b) { b.addEventListener("click", closeAll); });
-  $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal") closeAll(); });
-
-  var modalQty = 1;
-  function fillModal(id, resetQty) {
-    var p = byId[id];
-    if (resetQty) modalQty = cardQty[id] || 1;
-    $("#mNum").textContent = (p.n < 10 ? "0" : "") + p.n + " · " + (/dried/i.test(p.section) ? t("sec_dried") : p.section);
-    $("#mTitle").textContent = name(p);
-    $("#mLocal").textContent = altName(p);
-    $("#mLocal").dir = lang === "en" ? "rtl" : "ltr";
-    $("#mAbout").textContent = (p.about && (p.about[lang] || p.about.en)) || "";
-    $("#mPrice").innerHTML = '<div class="row"><span>' + esc(t("th_retail")) + "</span><b>" + money(p.price) + " " + esc(t("per_lb")) + "</b></div>" +
-      (p.bulk ? '<div class="row gold"><span>' + esc(t("th_bulk")) + "</span><b>" + money(p.bulk) + " " + esc(t("per_lb")) + "</b></div>" : "");
-    var pics = p.gallery.length ? p.gallery : [pic(p)];
-    var big = $("#mImg"); if (resetQty || !big.src) big.src = pics[0]; big.alt = p.en; big.classList.toggle("noimg", !p.img);
-    $("#mThumbs").innerHTML = "";
-    if (pics.length > 1) pics.forEach(function (src) {
-      var b = document.createElement("button");
-      b.type = "button"; b.innerHTML = '<img src="' + src + '" alt="">';
-      if (big.getAttribute("src") === src) b.classList.add("on");
-      b.addEventListener("click", function () { big.src = src; $$("#mThumbs button").forEach(function (x) { x.classList.toggle("on", x === b); }); });
-      $("#mThumbs").appendChild(b);
-    });
-    var st = $("#mStep"), ns = stepper(modalQty, function (v) { modalQty = v; });
-    ns.id = "mStep"; st.parentNode.replaceChild(ns, st);
-    $("#mAdd span").textContent = t("add");
-  }
-  function openModal(id) { openId = id; fillModal(id, true); show($("#modal")); setTimeout(function () { $("#modal .m-close").focus(); }, 60); }
-  $("#mAdd").addEventListener("click", function () { var id = openId; addToCart(id, modalQty); closeAll(); });
-
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { closeMenu(); if (!$("#drawer").hidden || !$("#modal").hidden) closeAll(); }
+    if (e.key === "Escape") { closeMenu(); if (!$("#drawer").hidden) closeAll(); }
   });
 
-  /* ---------- wholesale quote ---------- */
+  /* ---------- wholesale quote (home) ---------- */
   function quoteText() {
     var f = $("#quoteForm"), v = function (n) { return f.elements[n].value.trim(); };
     var lines = [t("msg_whole") + " - " + B.name, ""];
@@ -338,12 +442,12 @@
     return ok;
   }
   $$("#quoteForm input, #quoteForm textarea").forEach(function (el) { el.addEventListener("input", function () { el.classList.remove("bad"); }); });
-  $("#quoteForm").addEventListener("submit", function (e) {
+  on("#quoteForm", "submit", function (e) {
     e.preventDefault(); if (!quoteOk()) return;
     window.open(waLink(quoteText()), "_blank", "noopener");
     var m = $("#quoteMsg"); m.className = "form-msg ok"; m.textContent = t("sent_ok");
   });
-  $("#quoteMail").addEventListener("click", function () {
+  on("#quoteMail", "click", function () {
     if (!quoteOk()) return;
     location.href = "mailto:" + B.email + "?subject=" + encodeURIComponent(t("msg_whole") + " - " + B.name) + "&body=" + encodeURIComponent(quoteText());
     var m = $("#quoteMsg"); m.className = "form-msg ok"; m.textContent = t("sent_ok");
@@ -353,9 +457,10 @@
   var top = $("#top"), toTop = $("#toTop"), waFloat = $("#waFloat"), menuBtn = $("#menuBtn"), navEl = $("#nav");
   function onScroll() {
     var y = window.scrollY || document.documentElement.scrollTop;
-    top.classList.toggle("solid", y > 40 || navEl.classList.contains("open"));
+    // the fruit pages have no dark hero, so their header is always the light one
+    top.classList.toggle("solid", PAGE !== "home" || y > 40 || navEl.classList.contains("open"));
     toTop.classList.toggle("show", y > 700);
-    waFloat.classList.toggle("show", y > 400);
+    waFloat.classList.toggle("show", PAGE !== "home" || y > 400);
   }
   function closeMenu() { navEl.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); onScroll(); }
   menuBtn.addEventListener("click", function () {
@@ -384,18 +489,26 @@
     cardObserver = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); cardObserver.unobserve(e.target); seen = true; } });
     }, { threshold: 0.1 });
-    var links = {}; $$("#nav a").forEach(function (a) { links[a.getAttribute("href").slice(1)] = a; });
-    var so = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (e.isIntersecting) $$("#nav a").forEach(function (a) { a.classList.toggle("on", a === links[e.target.id]); });
-      });
-    }, { rootMargin: "-45% 0px -50% 0px" });
-    ["hero", "shop", "wholesale", "how", "about", "faq", "contact"].forEach(function (id) { so.observe(document.getElementById(id)); });
+    if (PAGE === "home") {
+      var links = {}; $$("#nav a").forEach(function (a) { links[a.getAttribute("href").slice(1)] = a; });
+      var so = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting) $$("#nav a").forEach(function (a) { a.classList.toggle("on", a === links[e.target.id]); });
+        });
+      }, { rootMargin: "-45% 0px -50% 0px" });
+      ["hero", "shop", "wholesale", "how", "about", "faq", "contact"].forEach(function (id) { var s = document.getElementById(id); if (s) so.observe(s); });
+    }
   } else {
     $$(".reveal").forEach(function (el) { el.classList.add("in"); }); seen = true;
   }
 
-  fillStatic();
+  fillShared();
+  if (PAGE === "home") fillHome();
+  if (CUR) initProduct();
   applyLang();
   onScroll();
+
+  // old links to the home page with #p-<fruit> (from the earlier pop-up) go to the fruit page
+  var m = /^#p-([a-z0-9-]+)$/.exec(location.hash);
+  if (PAGE === "home" && m && byId[m[1]]) location.replace(pageUrl(byId[m[1]]));
 })();

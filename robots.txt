@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ahmadzaisv.github.io/taj-global-goods/sitemap.xml
