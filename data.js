@@ -12,7 +12,8 @@ window.TAJ = {
   ],
   "email": "info.ssamim@gmail.com",
   "whatsapp": "916-224-2856",
-  "website": "https://ahmadzaisv.github.io/taj-global-goods/",
+  "website": "https://www.tajglobalgoods.com/",
+  "site_name": "www.tajglobalgoods.com",
   "wa": "19162242856",
   "tel": [
    "+19162242856",
