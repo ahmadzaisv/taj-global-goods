@@ -90,5 +90,5 @@ window.TAJ_ORDERS = {
    "img": ""
   }
  ],
- "version": "3a6942ddbf"
+ "version": "dd8810e01d"
 };

@@ -2107,6 +2107,12 @@
       if (!UPD.sw) { UPD.sw = navigator.serviceWorker.controller; return; }   // that first one brings nothing new
       reloadIfNew();
     });
+    // a new helper asks each open page whether it takes new versions by itself; this one does (reloadIfNew),
+    // so the helper leaves it alone - pages that do not answer (older apps) are started again by the helper
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'taj-new' && e.ports && e.ports[0]) e.ports[0].postMessage('mine');
+    });
+    if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
     navigator.serviceWorker.register('sw.js').then(function (reg) { UPD.reg = reg; }).catch(function () {});
   }
   window.TajApp = { state: S, sync: sync, version: CAT.version };   // for tests

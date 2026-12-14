@@ -1,12 +1,12 @@
 /* Made by build_orders.py - keeps Taj Orders working without internet. */
-var VERSION = 'taj-orders-3a6942ddbf';
+var VERSION = 'taj-orders-dd8810e01d';
 var FILES = [
  "./",
  "app.css?v=1d65938fab",
- "catalog.js?v=66e2020ab4",
+ "catalog.js?v=beb4e31f6d",
  "markets.js?v=7cb1f39ee0",
  "invoice.js?v=fa53c87292",
- "app.js?v=71c9ee8d04",
+ "app.js?v=88ddfe8686",
  "img/logo.png",
  "img/p-black-mulberries.jpg",
  "img/p-black-raisins.jpg",
@@ -25,13 +25,15 @@ var FILES = [
  "../brand/apple-touch-icon.png",
  "../brand/logo-horizontal.svg"
 ];
+var CORE = 6;          // the page and its code: without all of them this version must not take over
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
-    return Promise.all(FILES.map(function (f) {
+    return Promise.all(FILES.map(function (f, i) {
       return fetch(new Request(f, { cache: 'reload' })).then(function (r) {
-        if (r.ok) return c.put(f, r);
-      }).catch(function () {});
+        if (!r.ok) throw new Error(f + ' ' + r.status);
+        return c.put(f, r);
+      }).catch(function (err) { if (i < CORE) throw err; });   // a picture may wait, the code may not
     }));
   }).then(function () { return self.skipWaiting(); }));
 });
@@ -40,8 +42,30 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) { return k.indexOf('taj-orders-') === 0 && k !== VERSION; })
       .map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  }).then(function () { return self.clients.claim(); }).then(restartOldPages));
 });
+
+// A page that runs an app from before 12/14 cannot take a new version by itself - on a weak signal even a
+// reload gave the old one back (12/13, his iPhone). Such pages are started again here, once the new files are in.
+// Newer pages answer "mine" and pick their own moment (never in the middle of an order or while typing).
+function restartOldPages() {
+  return self.clients.matchAll({ type: 'window' }).then(function (list) {
+    return Promise.all(list.map(function (c) {
+      return new Promise(function (done) {
+        var ch = new MessageChannel();
+        var t = setTimeout(function () {
+          ch.port1.onmessage = null;
+          // not waited for: the new page asks this helper for its files, which waits for this step to end;
+          // without the "#/..." part, or it only jumps inside the old page instead of loading a new one
+          if (c.navigate) c.navigate(c.url.split('#')[0]).catch(function () {});
+          done();
+        }, 2000);
+        ch.port1.onmessage = function () { clearTimeout(t); done(); };
+        try { c.postMessage({ type: 'taj-new' }, [ch.port2]); } catch (err) { clearTimeout(t); done(); }
+      });
+    }));
+  }).catch(function () {});
+}
 
 self.addEventListener('fetch', function (e) {
   var req = e.request;
