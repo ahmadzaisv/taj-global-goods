@@ -313,8 +313,26 @@ select.in { appearance: none; -webkit-appearance: none; background-image: linear
 [dir="rtl"] select.in { background-position: 13px 50%, 18px 50%; }
 .route { margin: 10px 0 2px; }
 .vlist { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
-.ghead { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--green); margin: 10px 2px 0; }
-.ghead .num { font-size: 13px; color: var(--muted); font-weight: 600; }
+/* one heading per area (or type); tap it to open or close its shops */
+.grp { display: flex; flex-direction: column; gap: 9px; }
+.grp .gbody { display: flex; flex-direction: column; gap: 9px; padding-bottom: 6px; }
+.ghead {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 9px 14px; text-align: start;
+  background: var(--cream-2); border: 0; border-radius: 12px; color: var(--green); font: inherit; font-size: 15.5px; font-weight: 700;
+}
+.grp.open .ghead:not(:disabled) { background: var(--green); color: var(--white); }
+.grp.open .ghead:not(:disabled) .gcnt { color: rgba(255, 255, 255, .78); }
+.ghead:disabled { background: transparent; padding: 4px 2px 0; min-height: 0; opacity: 1; }
+.ghead .gname { flex: 1; min-width: 0; }
+.ghead .gcnt { font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ghead .gchev { width: 18px; height: 18px; flex: none; transition: transform .2s; }
+[dir="rtl"] .ghead .gchev { transform: scaleX(-1); }
+.grp.open .ghead .gchev { transform: rotate(90deg); }
+.gtools { display: flex; justify-content: flex-end; margin-bottom: -3px; }
+.gtools .lnk { border: 0; background: none; color: #1d4f91; font: inherit; font-size: 14px; font-weight: 650; padding: 4px 2px; }
+.chip.fresh:not(.on) { border-color: #9dbbe6; color: #1d4f91; }
+.pill.new { background: #e4eefb; color: #1d4f91; }
+.pill.both { background: #f6ecd3; color: var(--gold-d); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .shop {
   background: var(--white); border-radius: var(--r); box-shadow: var(--shadow); padding: 12px 14px;

@@ -14,7 +14,8 @@
   var MK = window.TAJ_MARKETS || { shops: [], zip2zone: {}, city2zone: {} };
   var CATS = ['afghan', 'pakistani', 'indian', 'arab', 'halal'];
   var ZONES = ['arden', 'north', 'downtown', 'east', 'south', 'west', 'elkgrove', 'folsom', 'cordova', 'citrus',
-               'roseville', 'davis', 'other'];
+               'roseville', 'davis', 'solano', 'yuba', 'stockton', 'modesto', 'other'];
+  var NEW_DAYS = 21;               // a shop found by the research this many days ago or less is marked "new"
   var RESULTS = [['customer', 'ok'], ['interested', 'gold'], ['later', 'blue'], ['no', 'grey'], ['closed', 'red']];
   var EDIT_WINDOW = 30 * 60e3;     // tapping "I went" again this soon changes the same visit
   var PAYS = [['', 'notPaid'], ['Cash', 'cash'], ['Zelle', ''], ['Check', 'check']];
@@ -101,9 +102,15 @@
       zone_east: 'ختیځ سکرامنټو', zone_south: 'جنوبي سکرامنټو', zone_west: 'West Sacramento',
       zone_elkgrove: 'Elk Grove', zone_folsom: 'Folsom او El Dorado Hills', zone_cordova: 'Rancho Cordova',
       zone_citrus: 'Citrus Heights او Fair Oaks', zone_roseville: 'Roseville او Rocklin', zone_davis: 'Davis او Woodland',
-      zone_other: 'نورې لرې سیمې',
+      zone_solano: 'Fairfield او Vacaville', zone_yuba: 'Yuba City او Marysville', zone_stockton: 'Stockton، Lodi او Tracy',
+      zone_modesto: 'Modesto', zone_other: 'نورې سیمې',
       st_all: 'ټول', st_todo: 'نه دي لیدل شوي', st_today: 'نن لیدل شوي', st_follow: 'بیا ورځو', st_done: 'لیدل شوي',
-      sortCat: 'د ډول له مخې', sortNear: 'تر ټولو نږدې', locating: 'ستاسو ځای ګورم…',
+      st_new: 'نوي', newP: 'نوی', bothP: 'مارکېټ او رستورانت', openQ: 'خلاص دی؟',
+      seenN: function (n) { return n + ' لیدل شوي'; }, openAll: 'ټول وښیه', closeAll: 'ټول پټ کړه',
+      kinds: { grocery: 'مارکېټ', supermarket: 'سوپرمارکېټ', halal_meat: 'حلال غوښه', bakery: 'نانوايي', sweets: 'شیریني',
+               dried_fruit: 'وچه مېوه', restaurant: 'رستورانت', other: '' },
+      origins: { Persian: 'ایراني', Turkish: 'ترکي', Armenian: 'ارمني', 'Fiji Indian': 'فیجي هندي', Bangladeshi: 'بنګله‌دېشي' },
+      sortArea: 'سیمې', sortCat: 'ډول', sortNear: 'نږدې', locating: 'ستاسو ځای ګورم…',
       noLocation: 'ستاسو ځای پیدا نه شو. د تلیفون Location چالان کړئ.',
       went: 'لاړم', seenP: 'لیدل شوی', notSeen: 'لا نه دی لیدل شوی', lastVisit: 'وروستۍ لیدنه',
       r_customer: 'ارډر یې راکړ', r_interested: 'لېوال دی', r_later: 'بیا ورځو', r_no: 'نه یې غواړي', r_closed: 'تړلی و',
@@ -201,9 +208,12 @@
       zone_east: 'East Sacramento', zone_south: 'South Sacramento', zone_west: 'West Sacramento',
       zone_elkgrove: 'Elk Grove', zone_folsom: 'Folsom & El Dorado Hills', zone_cordova: 'Rancho Cordova',
       zone_citrus: 'Citrus Heights & Fair Oaks', zone_roseville: 'Roseville & Rocklin', zone_davis: 'Davis & Woodland',
-      zone_other: 'Farther away',
+      zone_solano: 'Fairfield & Vacaville', zone_yuba: 'Yuba City & Marysville', zone_stockton: 'Stockton, Lodi & Tracy',
+      zone_modesto: 'Modesto', zone_other: 'Other places',
       st_all: 'All', st_todo: 'Not visited', st_today: 'Visited today', st_follow: 'Go back', st_done: 'Visited',
-      sortCat: 'By type', sortNear: 'Nearest', locating: 'Finding you…',
+      st_new: 'New', newP: 'New', bothP: 'Market & restaurant', openQ: 'Open?',
+      seenN: function (n) { return n + ' visited'; }, openAll: 'Open all', closeAll: 'Close all',
+      sortArea: 'Area', sortCat: 'Type', sortNear: 'Nearest', locating: 'Finding you…',
       noLocation: 'Could not find your location. Turn Location on.',
       went: 'I went', seenP: 'Visited', notSeen: 'Not visited yet', lastVisit: 'Last visit',
       r_customer: 'Ordered', r_interested: 'Interested', r_later: 'Come back', r_no: 'Not interested', r_closed: 'Closed',
@@ -355,11 +365,16 @@
     delQ: load(K.delq, []),     // orders deleted on this phone that the sheet does not know about yet
     visits: load(K.visits, {}), // id -> one time someone of the team went to a shop
     shops: load(K.shops, {}),   // id -> a shop the team added on a phone
-    vf: load(K.vf, { cat: '', zone: '', st: 'all', sort: 'cat' }), here: null,
+    vf: load(K.vf, { cat: '', zone: '', st: 'all', sort: 'area', open: {}, v: 2 }), here: null,
     syncing: false, again: false, err: '', view: '', cur: '', mq: '', installEvt: null
   };
   S.filt.q = '';
   S.vf.q = '';
+  if (S.vf.v !== 2) {      // the list was by type before; by area is easier to walk through
+    if (S.vf.sort === 'cat') S.vf.sort = 'area';
+    S.vf.v = 2;
+  }
+  if (!S.vf.open || typeof S.vf.open !== 'object') S.vf.open = {};
   if (!S.filt.st) S.filt.st = 'all';
   function persist() {
     store(K.orders, S.orders); store(K.pool, S.pool); store(K.customers, S.customers); store(K.since, S.since);
@@ -1316,7 +1331,22 @@
   // ------------------------------------------------------------------ visits: every shop to go and show the goods to
   var ZIPRE = /\b(9[56]\d{3})\b/;
   function rand4() { return (Math.random().toString(36) + '0000').slice(2, 6); }
-  function saveVf() { store(K.vf, { cat: S.vf.cat, zone: S.vf.zone, st: S.vf.st, sort: S.vf.sort }); }
+  function saveVf() { store(K.vf, { cat: S.vf.cat, zone: S.vf.zone, st: S.vf.st, sort: S.vf.sort, open: S.vf.open, v: 2 }); }
+  /** "Persian grocery" in the words of the app's language; a shop the team typed keeps its own words */
+  function subLabel(s) {
+    var w = L[lang];
+    if (!s.kind || !w.kinds) return s.sub || '';
+    return [(w.origins || {})[s.orig] || s.orig || '', w.kinds[s.kind] || ''].filter(Boolean).join(' ');
+  }
+  function isNew(s) {
+    var at = s.added ? Date.parse(s.added + 'T12:00:00') : 0;
+    return !!at && Date.now() - at < NEW_DAYS * 864e5;
+  }
+  /** "1234 Fulton Ave Ste 5" -> ["fulton ave", 1234]: shops on one street come one after the other */
+  function streetOf(s) {
+    var m = String(s.addr || '').toLowerCase().match(/^\s*(\d+)[a-z-]*\s+([^,#]*?)(?:\s+(?:ste|suite|unit|apt|spc|space|bldg)\b.*)?(?:,|#|$)/);
+    return m ? [m[2].replace(/\.$/, ''), +m[1]] : ['~', 0];
+  }
   function nameKey(s) { return norm(s).replace(/[^a-z0-9؀-ۿ]+/g, ''); }
   function zoneOf(s) {
     var z = s.zip || (((s.addr || '') + ' ' + (s.city || '')).match(ZIPRE) || [])[1] || '';
@@ -1399,6 +1429,8 @@
         today: !!last && dayNum(mdy(new Date(tms(last.at)))) === tn,
         cust: !!ck[nameKey(s.name)] || vs.some(function (v) { return v.result === 'customer'; }),
         closed: res === 'closed',
+        fresh: isNew(s),
+        st: streetOf(s),
         dist: S.here && s.lat != null && s.lng != null ? miles(S.here, s) : null
       };
     });
@@ -1411,10 +1443,11 @@
     var list = all.filter(function (x) {
       if (q) {      // a search looks through every shop, whatever the filters say
         var s = x.s;
-        return norm([s.name, s.sub, s.addr, s.city, s.zip].join(' ')).indexOf(q) >= 0 ||
+        return norm([s.name, s.sub, subLabel(s), s.addr, s.city, s.zip].join(' ')).indexOf(q) >= 0 ||
           (dq.length >= 3 && digits(s.phone).indexOf(dq) >= 0);
       }
       if (!inScope(x)) return false;
+      if (f.st === 'new') return x.fresh;
       if (f.st === 'todo') return !x.last;
       if (f.st === 'today') return x.today;
       if (f.st === 'follow') return x.res === 'later' || x.res === 'interested';
@@ -1429,11 +1462,21 @@
         if (a.dist != null && a.dist !== b.dist) return a.dist - b.dist;
         return a.s.name.localeCompare(b.s.name);
       }
-      return CATS.indexOf(a.s.cat) - CATS.indexOf(b.s.cat) || (a.closed === b.closed ? 0 : a.closed ? 1 : -1) ||
-        ZONES.indexOf(a.s.zone) - ZONES.indexOf(b.s.zone) || a.s.name.localeCompare(b.s.name);
+      var shut = a.closed === b.closed ? 0 : a.closed ? 1 : -1;
+      if (f.sort === 'cat') {
+        return CATS.indexOf(a.s.cat) - CATS.indexOf(b.s.cat) || shut ||
+          ZONES.indexOf(a.s.zone) - ZONES.indexOf(b.s.zone) || a.s.name.localeCompare(b.s.name);
+      }
+      // by area: one part of town at a time, and inside it street by street, so a walk passes the shops in order
+      return ZONES.indexOf(a.s.zone) - ZONES.indexOf(b.s.zone) || shut ||
+        norm(a.s.city).localeCompare(norm(b.s.city)) || a.st[0].localeCompare(b.st[0]) || a.st[1] - b.st[1] ||
+        a.s.name.localeCompare(b.s.name);
     });
     return list;
   }
+  /** The heading a shop falls under: its area, or its type when the list is by type */
+  function groupOf(x) { return S.vf.sort === 'cat' ? 'c:' + x.s.cat : 'z:' + x.s.zone; }
+  function grouped() { return !S.vf.q && !(S.vf.sort === 'near' && S.here); }
   /** Google Maps directions through the next shops nobody has been to today, each to the closest next one. */
   function routeUrl(list) {
     var left = list.filter(function (x) { return !x.today && !x.closed && x.s.lat != null; }).slice(0, 40);
@@ -1483,12 +1526,15 @@
       if (z && !n && f.zone !== z) return '';
       return '<option value="' + z + '"' + (f.zone === z ? ' selected' : '') + '>' + h(z ? t('zone_' + z) : t('allAreas')) + ' (' + n + ')</option>';
     }).join('');
-    var sts = ['all', 'todo', 'today', 'follow', 'done'].map(function (s) {
-      return '<button class="chip' + (f.st === s ? ' on' : '') + '" data-act="vf" data-k="st" data-v="' + s + '">' + h(t('st_' + s)) + '</button>';
+    var fresh = all.filter(function (x) { return x.fresh && inScope(x); }).length;
+    var sts = ['all', 'new', 'todo', 'today', 'follow', 'done'].map(function (s) {
+      if (s === 'new' && !fresh && f.st !== 'new') return '';     // only while the list has shops added in the last weeks
+      return '<button class="chip' + (f.st === s ? ' on' : '') + (s === 'new' ? ' fresh' : '') + '" data-act="vf" data-k="st" data-v="' + s + '">' +
+        h(t('st_' + s)) + (s === 'new' ? ' <span class="num cnt">' + fresh + '</span>' : '') + '</button>';
     }).join('');
     return '<div class="chips vcats">' + cats + '</div>' +
       '<div class="vrow"><select class="in" id="vzone" data-in="vzone" aria-label="' + h(t('area')) + '">' + zones + '</select>' +
-      '<div class="seg">' + [['cat', t('sortCat')], ['near', t('sortNear')]].map(function (o) {
+      '<div class="seg">' + [['area', t('sortArea')], ['cat', t('sortCat')], ['near', t('sortNear')]].map(function (o) {
         return '<button data-act="vf" data-k="sort" data-v="' + o[0] + '" class="' + (f.sort === o[0] ? 'on' : '') + '">' +
           (o[0] === 'near' ? ic('locate') : '') + h(o[1]) + '</button>';
       }).join('') + '</div></div>' +
@@ -1496,17 +1542,21 @@
   }
   function shopCard(x) {
     var s = x.s, cls = 'shop' + (x.last ? ' seen' : '') + (x.today ? ' seen-today' : '') + (x.closed ? ' closed' : '');
-    var line2 = [s.sub, t('zone_' + s.zone), x.dist != null ? t('miles', x.dist < 10 ? x.dist.toFixed(1) : Math.round(x.dist)) : ''];
+    var byArea = grouped() && S.vf.sort !== 'cat';      // the heading above already names the area
+    var line2 = [subLabel(s), byArea ? '' : t('zone_' + s.zone), x.dist != null ? t('miles', x.dist < 10 ? x.dist.toFixed(1) : Math.round(x.dist)) : ''];
     var seen = x.last ? '<div class="seen-line">' + ic('check') + '<span>' + h(t('seenP')) + '</span><span data-ago="' + h(x.last.at) + '">' +
       h(ago(x.last.at)) + '</span><bdi>' + h(x.last.by) + '</bdi>' + (x.vs.length > 1 ? '<span>' + h(t('visitsN', x.vs.length)) + '</span>' : '') +
       resPill(x.res) + '</div>' : '';
     return '<div class="' + cls + '" id="sh-' + h(s.id) + '">' +
       '<div class="l1"><a class="nm" href="#/s/' + encodeURIComponent(s.id) + '">' + h(s.name) + '</a>' +
       '<span class="pill c-' + h(s.cat) + '">' + h(t('cat_' + s.cat)) + '</span>' +
-      (x.cust ? '<span class="pill ok">' + h(t('customerP')) + '</span>' : '') + '</div>' +
+      (x.cust ? '<span class="pill ok">' + h(t('customerP')) + '</span>' : '') +
+      (x.fresh ? '<span class="pill new">' + h(t('newP')) + '</span>' : '') +
+      (s.both ? '<span class="pill both">' + h(t('bothP')) + '</span>' : '') +
+      (s.flag === 'check' && !x.last ? '<span class="pill wait">' + h(t('openQ')) + '</span>' : '') + '</div>' +
       '<div class="l2">' + bidiJoin(line2) + '</div>' +
       '<a class="addr" href="' + h(mapsUrl(s)) + '" target="_blank" rel="noopener">' + ic('pin') + '<bdi>' + h(shopAddr(s)) + '</bdi></a>' +
-      seen + (s.flag === 'check' ? '<div class="flag">' + h(t('checkOpen')) + '</div>' : '') +
+      seen +
       '<div class="acts">' +
       (s.phone ? '<a class="btn sq" href="' + h(telLink(s.phone)) + '" aria-label="' + h(t('call')) + '">' + ic('phone') + '</a>' : '') +
       '<a class="btn" href="' + h(dirUrl(s)) + '" target="_blank" rel="noopener">' + ic('dir') + h(t('directions')) + '</a>' +
@@ -1518,14 +1568,29 @@
       return '<div class="empty">' + ic('pin', 'big-ic') + '<p>' + h(t('noShops')) + '</p>' +
         '<button class="btn" data-act="vall">' + h(t('allShops')) + '</button></div>';
     }
-    var out = [], cur = null, near = S.vf.sort === 'near' && S.here;
+    if (!grouped()) return list.map(shopCard).join('');
+    // one heading per area (or type); a heading opens and closes its shops so a long list stays short
+    var groups = [], by = {};
     list.forEach(function (x) {
-      if (!near && !S.vf.q && x.s.cat !== cur) {
-        cur = x.s.cat;
-        var n = list.filter(function (y) { return y.s.cat === cur; }).length;
-        out.push('<h3 class="ghead"><span class="dot c-' + h(cur) + '"></span>' + h(t('cat_' + cur)) + '<span class="num">' + n + '</span></h3>');
-      }
-      out.push(shopCard(x));
+      var g = groupOf(x);
+      if (!by[g]) groups.push(by[g] = { key: g, items: [] });
+      by[g].items.push(x);
+    });
+    var all = groups.length === 1 || list.length <= 15;
+    var anyShut = !all && groups.some(function (g) { return !S.vf.open[g.key]; });
+    var out = all ? [] : ['<div class="gtools"><button class="lnk" data-act="vgrpall" data-v="' + (anyShut ? 1 : 0) + '">' +
+      h(t(anyShut ? 'openAll' : 'closeAll')) + '</button></div>'];
+    groups.forEach(function (g) {
+      var open = all || !!S.vf.open[g.key], k = g.key.slice(2), cat = g.key.charAt(0) === 'c';
+      var seen = g.items.filter(function (x) { return !!x.last; }).length;
+      out.push('<section class="grp' + (open ? ' open' : '') + '">' +
+        '<button class="ghead" data-act="vgrp" data-g="' + h(g.key) + '" aria-expanded="' + open + '"' + (all ? ' disabled' : '') + '>' +
+        (cat ? '<span class="dot c-' + h(k) + '"></span>' : '') +
+        '<span class="gname">' + h(t((cat ? 'cat_' : 'zone_') + k)) + '</span>' +
+        '<span class="gcnt"><bdi class="num">' + h(t('shopsN', g.items.length)) + '</bdi>' +
+        (seen ? ' · <bdi class="num">' + h(t('seenN', seen)) + '</bdi>' : '') + '</span>' +
+        (all ? '' : ic('chev', 'gchev')) + '</button>' +
+        (open ? '<div class="gbody">' + g.items.map(shopCard).join('') + '</div>' : '') + '</section>');
     });
     return out.join('');
   }
@@ -1558,7 +1623,7 @@
     var fail = function () {
       if (S.here) return;               // keep the last known place
       toast(t('noLocation'));
-      S.vf.sort = 'cat';
+      S.vf.sort = 'area';
       saveVf();
       done();
     };
@@ -1660,7 +1725,7 @@
     if (!x) return go('visits', true);
     var s = x.s, web = webUrl(s);
     var facts = [
-      [t('shopType'), h(t('cat_' + s.cat)) + (s.sub ? ' · ' + h(s.sub) : '')],
+      [t('shopType'), h(t('cat_' + s.cat)) + (subLabel(s) ? ' · ' + h(subLabel(s)) : '') + (s.both ? ' · ' + h(t('bothP')) : '')],
       [t('address'), '<a href="' + h(mapsUrl(s)) + '" target="_blank" rel="noopener"><bdi>' + h(shopAddr(s)) + '</bdi></a>'],
       [t('area'), h(t('zone_' + s.zone)) + (x.dist != null ? ' · ' + h(t('miles', x.dist < 10 ? x.dist.toFixed(1) : Math.round(x.dist))) : '')]
     ];
@@ -1981,6 +2046,24 @@
       paintVisits();
       if (k === 'sort' && v === 'near') locate(paintVisits);
     },
+    vgrp: function (el) {
+      var g = el.getAttribute('data-g');
+      if (S.vf.open[g]) delete S.vf.open[g]; else S.vf.open[g] = 1;
+      saveVf();
+      paintVisits();
+      var b = document.querySelector('.ghead[data-g="' + g + '"]');
+      if (b && S.vf.open[g]) {      // bring the opened heading to the top when it sits low on the screen
+        var r = b.getBoundingClientRect();
+        if (r.top > window.innerHeight * 0.6) b.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    },
+    vgrpall: function (el) {
+      var open = el.getAttribute('data-v') === '1';
+      S.vf.open = {};
+      if (open) decorate().forEach(function (x) { S.vf.open[groupOf(x)] = 1; });
+      saveVf();
+      paintVisits();
+    },
     vall: function () {
       S.vf.cat = ''; S.vf.zone = ''; S.vf.st = 'all'; S.vf.q = '';
       saveVf();
@@ -2012,7 +2095,7 @@
         if (!yes) return;
         [K.me, K.orders, K.pool, K.customers, K.since, K.full, K.last, K.draft, K.printq, K.delq, K.visits, K.shops, K.vf].forEach(function (k) { store(k, null); });
         S.me = null; S.orders = {}; S.pool = []; S.customers = []; S.since = ''; S.fullAt = 0; S.lastSync = 0; S.draft = null; S.printQ = []; S.delQ = [];
-        S.visits = {}; S.shops = {}; S.vf = { cat: '', zone: '', st: 'all', sort: 'cat', q: '' }; S.here = null;
+        S.visits = {}; S.shops = {}; S.vf = { cat: '', zone: '', st: 'all', sort: 'area', open: {}, v: 2, q: '' }; S.here = null;
         S.err = '';
         go('', true);
       });
