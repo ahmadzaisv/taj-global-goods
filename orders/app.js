@@ -9,7 +9,14 @@
   var POOL_TARGET = 8, POOL_LOW = 3, MAX_LINES = 9;
   var K = { me: 'taj.me', lang: 'taj.lang', orders: 'taj.orders', pool: 'taj.pool', customers: 'taj.customers',
             since: 'taj.since', full: 'taj.full', last: 'taj.last', draft: 'taj.draft', filt: 'taj.filt',
-            api: 'taj.api', printq: 'taj.printq', lastName: 'taj.lastName', delq: 'taj.delq' };
+            api: 'taj.api', printq: 'taj.printq', lastName: 'taj.lastName', delq: 'taj.delq',
+            visits: 'taj.visits', shops: 'taj.shops', vf: 'taj.vf' };
+  var MK = window.TAJ_MARKETS || { shops: [], zip2zone: {}, city2zone: {} };
+  var CATS = ['afghan', 'pakistani', 'indian', 'arab', 'halal'];
+  var ZONES = ['arden', 'north', 'downtown', 'east', 'south', 'west', 'elkgrove', 'folsom', 'cordova', 'citrus',
+               'roseville', 'davis', 'other'];
+  var RESULTS = [['customer', 'ok'], ['interested', 'gold'], ['later', 'blue'], ['no', 'grey'], ['closed', 'red']];
+  var EDIT_WINDOW = 30 * 60e3;     // tapping "I went" again this soon changes the same visit
   var PAYS = [['', 'notPaid'], ['Cash', 'cash'], ['Zelle', ''], ['Check', 'check']];
   var TERMS = [['Due on receipt', 'dueNow'], ['Net 7', 7], ['Net 15', 15], ['Net 30', 30]];
 
@@ -84,7 +91,36 @@
       againBtn: 'بیا همدا ارډر', againFrom: function (n) { return 'له ' + n + ' څخه نوی ارډر جوړ شو. شمېرې وګورئ.'; },
       deleteBtn: 'ارډر ړنګ کړئ',
       confirmDelete: function (n) { return n + ' بشپړ ړنګوئ؟ له شیټ او ټولو تلیفونونو څخه وځي. که اینوایس مارکېټ ته ورکړل شوی وي، «لغوه» ښه ده.'; },
-      deleted: 'ارډر ړنګ شو', goneElsewhere: function (n) { return n + ' په بل تلیفون کې ړنګ شوی و.'; }
+      deleted: 'ارډر ړنګ شو', goneElsewhere: function (n) { return n + ' په بل تلیفون کې ړنګ شوی و.'; },
+      // shop visits
+      visits: 'لیدنې', shopsN: function (n) { return n + ' دوکانونه'; },
+      seenOf: 'لیدل شوي دوکانونه', seenToday: 'نن', interested: 'لېوال', customersP: 'پېرودونکي', comeBack: 'بیا ورتګ',
+      cat_afghan: 'افغاني', cat_pakistani: 'پاکستاني', cat_indian: 'هندي', cat_arab: 'عربي او ایراني', cat_halal: 'نور حلال',
+      allAreas: 'ټولې سیمې',
+      zone_arden: 'Arden او Carmichael', zone_north: 'شمالي سکرامنټو', zone_downtown: 'ډاونټاون او Midtown',
+      zone_east: 'ختیځ سکرامنټو', zone_south: 'جنوبي سکرامنټو', zone_west: 'West Sacramento',
+      zone_elkgrove: 'Elk Grove', zone_folsom: 'Folsom او El Dorado Hills', zone_cordova: 'Rancho Cordova',
+      zone_citrus: 'Citrus Heights او Fair Oaks', zone_roseville: 'Roseville او Rocklin', zone_davis: 'Davis او Woodland',
+      zone_other: 'نورې لرې سیمې',
+      st_all: 'ټول', st_todo: 'نه دي لیدل شوي', st_today: 'نن لیدل شوي', st_follow: 'بیا ورځو', st_done: 'لیدل شوي',
+      sortCat: 'د ډول له مخې', sortNear: 'تر ټولو نږدې', locating: 'ستاسو ځای ګورم…',
+      noLocation: 'ستاسو ځای پیدا نه شو. د تلیفون Location چالان کړئ.',
+      went: 'لاړم', seenP: 'لیدل شوی', notSeen: 'لا نه دی لیدل شوی', lastVisit: 'وروستۍ لیدنه',
+      r_customer: 'ارډر یې راکړ', r_interested: 'لېوال دی', r_later: 'بیا ورځو', r_no: 'نه یې غواړي', r_closed: 'تړلی و',
+      howWent: 'څه وشول؟', visitNotePh: 'لکه: مالک نه و، د جمعې ورځ بیا ورشئ',
+      visitSaved: 'لیدنه ثبت شوه', visitUndone: 'لیدنه بېرته واخیستل شوه', undo: 'بېرته',
+      map: 'نقشه', directions: 'لار', routeN: function (n) { return 'د راتلونکو ' + n + ' دوکانونو لار'; },
+      addShop: 'نوی دوکان', shopName: 'د دوکان نوم', shopKind: 'ډول (لکه سودا، قصابي، رستورانت)', city: 'ښار',
+      shopType: 'د دوکان ډول', shopSaved: 'دوکان خوندي شو', removeShop: 'دا دوکان له لست څخه لرې کړئ',
+      confirmRemoveShop: 'دا دوکان له لست څخه لرې کوئ؟', shopRemoved: 'دوکان لرې شو',
+      noShops: 'دلته هېڅ دوکان نشته.', allShops: 'ټول دوکانونه وښیه', searchShops: 'لټون: نوم، سړک یا ښار',
+      checkOpen: 'ډاډه نه یو چې لا خلاص دی؛ ورشئ او وګورئ.', customerP: 'پېرودونکی', website: 'وېبپاڼه',
+      visitsN: function (n) { return n + (n === 1 ? ' لیدنه' : ' لیدنې'); }, noVisits: 'لا څوک دې دوکان ته نه دی تللی.',
+      addedBy: function (n) { return n + ' ورزیات کړ'; }, miles: function (n) { return n + ' مایله'; },
+      agoNow: 'همدا اوس', agoMin: function (n) { return n === 1 ? 'یوه دقیقه مخکې' : n + ' دقیقې مخکې'; },
+      agoHour: function (n) { return n === 1 ? 'یو ساعت مخکې' : n + ' ساعته مخکې'; },
+      agoDays: function (n) { return n + ' ورځې مخکې'; }, newOrderHere: 'د دې دوکان ارډر',
+      area: 'سیمه', shopExists: 'دا دوکان مخکې په لست کې شته.', editShop: 'دوکان سم کړئ', yourVisit: 'ستاسو لیدنه؛ د سمولو لپاره یې ووهئ'
     },
     en: {
       orders: 'Orders', markets: 'Markets', settings: 'Settings',
@@ -155,7 +191,36 @@
       againBtn: 'Order again', againFrom: function (n) { return 'New order made from ' + n + '. Check the numbers.'; },
       deleteBtn: 'Delete order',
       confirmDelete: function (n) { return 'Delete ' + n + ' for good? It leaves the sheet and every phone. If the market already has the invoice, Cancel is better.'; },
-      deleted: 'Order deleted', goneElsewhere: function (n) { return n + ' was deleted on another phone.'; }
+      deleted: 'Order deleted', goneElsewhere: function (n) { return n + ' was deleted on another phone.'; },
+      // shop visits
+      visits: 'Visits', shopsN: function (n) { return n + ' shops'; },
+      seenOf: 'Shops visited', seenToday: 'Today', interested: 'Interested', customersP: 'Customers', comeBack: 'Go back',
+      cat_afghan: 'Afghan', cat_pakistani: 'Pakistani', cat_indian: 'Indian', cat_arab: 'Arab & Persian', cat_halal: 'Other halal',
+      allAreas: 'All areas',
+      zone_arden: 'Arden & Carmichael', zone_north: 'North Sacramento', zone_downtown: 'Downtown & Midtown',
+      zone_east: 'East Sacramento', zone_south: 'South Sacramento', zone_west: 'West Sacramento',
+      zone_elkgrove: 'Elk Grove', zone_folsom: 'Folsom & El Dorado Hills', zone_cordova: 'Rancho Cordova',
+      zone_citrus: 'Citrus Heights & Fair Oaks', zone_roseville: 'Roseville & Rocklin', zone_davis: 'Davis & Woodland',
+      zone_other: 'Farther away',
+      st_all: 'All', st_todo: 'Not visited', st_today: 'Visited today', st_follow: 'Go back', st_done: 'Visited',
+      sortCat: 'By type', sortNear: 'Nearest', locating: 'Finding you…',
+      noLocation: 'Could not find your location. Turn Location on.',
+      went: 'I went', seenP: 'Visited', notSeen: 'Not visited yet', lastVisit: 'Last visit',
+      r_customer: 'Ordered', r_interested: 'Interested', r_later: 'Come back', r_no: 'Not interested', r_closed: 'Closed',
+      howWent: 'How did it go?', visitNotePh: 'e.g. owner not in, come back Friday',
+      visitSaved: 'Visit saved', visitUndone: 'Visit removed', undo: 'Undo',
+      map: 'Map', directions: 'Directions', routeN: function (n) { return 'Route to the next ' + n + ' shops'; },
+      addShop: 'New shop', shopName: 'Shop name', shopKind: 'Kind (grocery, meat, restaurant…)', city: 'City',
+      shopType: 'Shop type', shopSaved: 'Shop saved', removeShop: 'Remove this shop from the list',
+      confirmRemoveShop: 'Remove this shop from the list?', shopRemoved: 'Shop removed',
+      noShops: 'No shops here.', allShops: 'Show all shops', searchShops: 'Search: name, street or city',
+      checkOpen: 'Not sure it is still open; go and check.', customerP: 'Customer', website: 'Website',
+      visitsN: function (n) { return n + (n === 1 ? ' visit' : ' visits'); }, noVisits: 'Nobody has been to this shop yet.',
+      addedBy: function (n) { return 'Added by ' + n; }, miles: function (n) { return n + ' mi'; },
+      agoNow: 'just now', agoMin: function (n) { return n + ' min ago'; },
+      agoHour: function (n) { return n === 1 ? '1 hour ago' : n + ' hours ago'; },
+      agoDays: function (n) { return n + ' days ago'; }, newOrderHere: 'Order for this shop',
+      area: 'Area', shopExists: 'This shop is already in the list.', editShop: 'Edit shop', yourVisit: 'Your visit; tap to change it'
     }
   };
   var lang = load(K.lang, 'ps') === 'en' ? 'en' : 'ps';
@@ -261,7 +326,12 @@
     sheet: '<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/>',
     truck: '<path d="M1 4h14v12H1zM15 9h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/>',
     repeat: '<path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
-    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+    pin: '<path d="M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+    check: '<path d="M20 6L9 17l-5-5"/>',
+    dir: '<path d="M3 11l19-9-9 19-2-8-8-2z"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
+    locate: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>'
   };
   function ic(name, cls) {
     return '<svg class="svg ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
@@ -283,20 +353,29 @@
     since: load(K.since, ''), fullAt: load(K.full, 0), lastSync: load(K.last, 0), draft: load(K.draft, null),
     filt: load(K.filt, { who: 'all', when: 'week', q: '', st: 'all' }), printQ: load(K.printq, []),
     delQ: load(K.delq, []),     // orders deleted on this phone that the sheet does not know about yet
+    visits: load(K.visits, {}), // id -> one time someone of the team went to a shop
+    shops: load(K.shops, {}),   // id -> a shop the team added on a phone
+    vf: load(K.vf, { cat: '', zone: '', st: 'all', sort: 'cat' }), here: null,
     syncing: false, again: false, err: '', view: '', cur: '', mq: '', installEvt: null
   };
   S.filt.q = '';
+  S.vf.q = '';
   if (!S.filt.st) S.filt.st = 'all';
   function persist() {
     store(K.orders, S.orders); store(K.pool, S.pool); store(K.customers, S.customers); store(K.since, S.since);
     store(K.full, S.fullAt); store(K.last, S.lastSync); store(K.printq, S.printQ); store(K.delq, S.delQ);
+    store(K.visits, S.visits); store(K.shops, S.shops);
   }
+  function values(m) { return Object.keys(m).map(function (k) { return m[k]; }); }
+  function dirtyVisits() { return values(S.visits).filter(function (v) { return v._dirty; }); }
+  function dirtyShops() { return values(S.shops).filter(function (s) { return s._dirty; }); }
   function saveDraft() { store(K.draft, S.draft); }
   function saveFilt() { store(K.filt, { who: S.filt.who, when: S.filt.when, q: '', st: S.filt.st }); }
   function allOrders() { return Object.keys(S.orders).map(function (k) { return S.orders[k]; }); }
   function dirtyOrders() { return allOrders().filter(function (o) { return o._dirty; }); }
   function pending() {
-    return dirtyOrders().length + S.delQ.length + S.customers.filter(function (c) { return c._dirty; }).length;
+    return dirtyOrders().length + S.delQ.length + S.customers.filter(function (c) { return c._dirty; }).length +
+      dirtyVisits().length + dirtyShops().length;
   }
   function deleting(num) { return S.delQ.some(function (d) { return d.number === num; }); }
   /** Takes an order off this phone (deleted here or on another phone). */
@@ -358,10 +437,45 @@
     (res.customers || []).forEach(function (c) { map[norm(c.name)] = c; });
     S.customers.forEach(function (c) { if (c._dirty) map[norm(c.name)] = c; });
     S.customers = Object.keys(map).map(function (k) { return map[k]; });
+    mergeMap(S.visits, res.visits, full);
+    mergeMap(S.shops, res.shops, full);
     S.pool = S.pool.filter(function (n) { return !S.orders[n]; });
     S.since = res.now || S.since;
     if (full) S.fullAt = Date.now();
     S.lastSync = Date.now();
+  }
+
+  /** Visits or shops from the sheet: a change still waiting on this phone wins; removed ones leave. */
+  function mergeMap(local, list, full) {
+    if (!Array.isArray(list)) return;            // an older server that has no visits yet
+    var seen = {};
+    list.forEach(function (x) {
+      if (!x || !x.id) return;
+      seen[x.id] = 1;
+      if (local[x.id] && local[x.id]._dirty) return;
+      if (x.removed) delete local[x.id]; else local[x.id] = x;
+    });
+    if (full) {
+      Object.keys(local).forEach(function (id) { if (!seen[id] && !local[id]._dirty) delete local[id]; });
+    }
+  }
+  function wireVisit(v) {
+    return { id: v.id, shop: v.shop, name: v.name, cat: v.cat, address: v.address, by: v.by, at: v.at,
+             result: v.result || '', note: v.note || '' };
+  }
+  function wireShop(s) {
+    return { id: s.id, name: s.name, cat: s.cat, sub: s.sub || '', address: s.address || '', city: s.city || '',
+             phone: s.phone || '', note: s.note || '', removed: !!s.removed };
+  }
+  /** The sheet answered one visit or shop: done when nothing changed on the phone since it was sent. */
+  function acked(local, x, rev, r) {
+    var cur = local[x.id];
+    if (!cur || !r) return;
+    if (r.ok || r.error === 'invalid') {        // "invalid" can never go through: stop sending it
+      if (cur._rev !== rev) return;
+      delete cur._dirty;
+      if (cur.removed) delete local[x.id];
+    }
   }
 
   function sync(opts) {
@@ -375,10 +489,17 @@
     var sentOrders = dirtyOrders().slice(0, 40);
     var sentDel = S.delQ.slice(0, 10);
     var sentCust = S.customers.filter(function (c) { return c._dirty; }).slice(0, 10);
+    var sentVis = dirtyVisits().slice(0, 20);
+    var sentShops = dirtyShops().slice(0, 10);
     var revs = sentOrders.map(function (o) { return o._rev; });
+    var vrevs = sentVis.map(function (v) { return v._rev; });
+    var srevs = sentShops.map(function (s) { return s._rev; });
     var ops = sentOrders.map(function (o) { return { type: 'save', order: wire(o) }; }).concat(
       sentDel.map(function (d) { return { type: 'delete', number: d.number, order: d.order }; }),
-      sentCust.map(function (c) { return { type: 'customer', customer: { name: c.name, phone: c.phone, address: c.address } }; }));
+      sentCust.map(function (c) { return { type: 'customer', customer: { name: c.name, phone: c.phone, address: c.address } }; }),
+      sentVis.map(function (v) { return v.removed ? { type: 'unvisit', id: v.id } : { type: 'visit', visit: wireVisit(v) }; }),
+      sentShops.map(function (s) { return { type: 'shop', shop: wireShop(s) }; }));
+    var endCust = sentOrders.length + sentDel.length + sentCust.length, endVis = endCust + sentVis.length;
     var want = Math.max(0, POOL_TARGET - S.pool.length);
     S.running = post({ pin: S.me.pin, action: 'sync', seller: S.me.name, since: full ? '' : S.since, want: want, ops: ops })
       .then(function (res) {
@@ -396,9 +517,13 @@
           } else if (j < sentDel.length) {
             // the sheet's answer is final either way (done, or a number it can never take)
             S.delQ = S.delQ.filter(function (d) { return d.number !== sentDel[j].number; });
-          } else {
+          } else if (i < endCust) {
             var c = sentCust[k];
             if (c && r.ok) delete c._dirty;
+          } else if (i < endVis) {
+            acked(S.visits, sentVis[i - endCust], vrevs[i - endCust], r);
+          } else if (sentShops[i - endVis]) {
+            acked(S.shops, sentShops[i - endVis], srevs[i - endVis], r);
           }
         });
         if (gone.length) toast(t('goneElsewhere', gone.join(', ')));
@@ -413,7 +538,11 @@
       .then(function () {
         S.syncing = false;
         refresh();
-        var more = S.err === '' && (sentOrders.length === 40 || sentDel.length === 10);
+        var moved = function (list, local) {     // an older server leaves visits waiting: no loop then
+          return list.some(function (x) { return !local[x.id] || !local[x.id]._dirty; });
+        };
+        var more = S.err === '' && (sentOrders.length === 40 || sentDel.length === 10 ||
+          (sentVis.length === 20 && moved(sentVis, S.visits)) || (sentShops.length === 10 && moved(sentShops, S.shops)));
         if (S.again || more) { S.again = false; return sync(); }
       });
     return S.running;
@@ -452,6 +581,8 @@
       case 'o': return viewOrder(parts[1]);
       case 'markets': return viewMarkets();
       case 'm': return viewMarket(parts[1]);
+      case 'visits': return viewVisits();
+      case 's': return viewShop(parts[1]);
       case 'settings': return viewSettings();
       default: return go('', true);
     }
@@ -462,7 +593,11 @@
     var a = document.activeElement;
     var typing = a && $app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
     if (S.view === 'wizard' || S.view === 'setup' || document.querySelector('.veil')) return;
-    if (typing) { if (S.view === 'home') paintHome(); return; }
+    if (typing) {
+      if (S.view === 'home') paintHome();
+      else if (S.view === 'visits' && a.id === 'vq') paintVisits();     // the search box itself is never redrawn
+      return;
+    }
     var y = window.scrollY;
     route();
     window.scrollTo(0, y);
@@ -486,7 +621,8 @@
       '<h1>' + h(title) + (sub ? '<small>' + h(sub) + '</small>' : '') + '</h1>' + syncBadge() + '</header>';
   }
   function nav(on) {
-    return '<nav class="nav"><div class="in-nav">' + [['', 'list', 'orders'], ['markets', 'store', 'markets'], ['settings', 'gear', 'settings']]
+    return '<nav class="nav"><div class="in-nav">' + [['', 'list', 'orders'], ['visits', 'pin', 'visits'], ['markets', 'store', 'markets'],
+      ['settings', 'gear', 'settings']]
       .map(function (i) {
         return '<a href="#/' + i[0] + '" data-tab="' + i[0] + '" class="' + (on === i[0] ? 'on' : '') + '">' + ic(i[1]) + h(t(i[2])) + '</a>';
       }).join('') + '</div></nav>';
@@ -538,7 +674,7 @@
   }
 
   // sheets (small dialogs that slide up)
-  function sheet(html, onAct) {
+  function sheet(html, onAct, noFocus) {
     var v = document.createElement('div');
     v.className = 'veil';
     v.innerHTML = '<div class="sheet" role="dialog" aria-modal="true">' + html + '</div>';
@@ -554,7 +690,7 @@
       if (b) onAct(b.getAttribute('data-s'), b, v, close);
     });
     var first = v.querySelector('input:not([readonly]),textarea');
-    if (first) setTimeout(function () { first.focus(); }, 60);
+    if (first && !noFocus) setTimeout(function () { first.focus(); }, 60);
     return v;
   }
   function closeSheets() {
@@ -1150,6 +1286,435 @@
       '<div class="olist" style="margin-top:12px">' + (orders.length ? orders.map(orderCard).join('') : '') + '</div></main>' + nav('markets'));
   }
 
+  // ------------------------------------------------------------------ visits: every shop to go and show the goods to
+  var ZIPRE = /\b(9[56]\d{3})\b/;
+  function rand4() { return (Math.random().toString(36) + '0000').slice(2, 6); }
+  function saveVf() { store(K.vf, { cat: S.vf.cat, zone: S.vf.zone, st: S.vf.st, sort: S.vf.sort }); }
+  function nameKey(s) { return norm(s).replace(/[^a-z0-9؀-ۿ]+/g, ''); }
+  function zoneOf(s) {
+    var z = s.zip || (((s.addr || '') + ' ' + (s.city || '')).match(ZIPRE) || [])[1] || '';
+    return MK.zip2zone[z] || MK.city2zone[norm(s.city)] || 'other';
+  }
+  /** The researched list plus the shops the team added on their phones. */
+  function allShops() {
+    var list = MK.shops.slice();
+    values(S.shops).forEach(function (s) {
+      if (s.removed || !s.id) return;
+      var x = { id: s.id, name: s.name, cat: CATS.indexOf(s.cat) >= 0 ? s.cat : 'halal', sub: s.sub || '', addr: s.address || '',
+                city: s.city || '', zip: ((s.address || '').match(ZIPRE) || [])[1] || '', phone: s.phone || '', web: '',
+                lat: null, lng: null, note: s.note || '', flag: '', mine: true, by: s.by || '' };
+      x.zone = zoneOf(x);
+      list.push(x);
+    });
+    return list;
+  }
+  function shopById(id) {
+    var l = allShops();
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
+    return null;
+  }
+  function tms(iso) { var v = Date.parse(iso); return isFinite(v) ? v : 0; }
+  /** shop id -> its visits, newest first */
+  function visitIndex() {
+    var ix = {};
+    values(S.visits).forEach(function (v) {
+      if (v.removed || !v.shop) return;
+      (ix[v.shop] = ix[v.shop] || []).push(v);
+    });
+    Object.keys(ix).forEach(function (k) { ix[k].sort(function (a, b) { return tms(b.at) - tms(a.at); }); });
+    return ix;
+  }
+  /** Names of the markets that already buy from us. */
+  function customerKeys() {
+    var m = {};
+    S.customers.forEach(function (c) { m[nameKey(c.name)] = 1; });
+    allOrders().forEach(function (o) { if (o.customer && o.status !== 'Void') m[nameKey(o.customer.name)] = 1; });
+    return m;
+  }
+  function ago(iso) {
+    var at = tms(iso);
+    if (!at) return '';
+    var m = Math.floor(Math.max(0, Date.now() - at) / 60e3);
+    if (m < 1) return t('agoNow');
+    if (m < 60) return t('agoMin', m);
+    if (m < 24 * 60) return t('agoHour', Math.floor(m / 60));
+    var d = todayNum() - dayNum(mdy(new Date(at)));
+    if (d <= 1) return t('yesterday');
+    if (d < 7) return t('agoDays', d);
+    return INV.longDate(mdy(new Date(at)));
+  }
+  function miles(a, b) {
+    var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 7917.6 * Math.asin(Math.min(1, Math.sqrt(x)));
+  }
+  function shopAddr(s) {
+    var a = s.addr || '';
+    if (a && s.city && norm(a).indexOf(norm(s.city)) >= 0) return a;     // typed with the city already
+    return [a, s.city, s.zip ? 'CA ' + s.zip : s.city ? 'CA' : ''].filter(Boolean).join(', ');
+  }
+  function mapsUrl(s) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.name + ', ' + shopAddr(s)); }
+  function dirUrl(s) {
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(s.name + ', ' + shopAddr(s));
+  }
+  function webUrl(s) { return /^https?:\/\/[^\s"'<>]+$/i.test(s.web || '') ? s.web : ''; }
+  function resPill(r) {
+    for (var i = 0; i < RESULTS.length; i++) if (RESULTS[i][0] === r) return '<span class="pill ' + RESULTS[i][1] + '">' + h(t('r_' + r)) + '</span>';
+    return '';
+  }
+  /** Every shop with what the team knows about it. */
+  function decorate() {
+    var ix = visitIndex(), ck = customerKeys(), tn = todayNum();
+    return allShops().map(function (s) {
+      var vs = ix[s.id] || [], last = vs[0] || null, res = last ? last.result || '' : '';
+      return {
+        s: s, vs: vs, last: last, res: res,
+        today: !!last && dayNum(mdy(new Date(tms(last.at)))) === tn,
+        cust: !!ck[nameKey(s.name)] || vs.some(function (v) { return v.result === 'customer'; }),
+        closed: res === 'closed',
+        dist: S.here && s.lat != null && s.lng != null ? miles(S.here, s) : null
+      };
+    });
+  }
+  function inScope(x, noCat, noZone) {
+    return (noCat || !S.vf.cat || x.s.cat === S.vf.cat) && (noZone || !S.vf.zone || x.s.zone === S.vf.zone);
+  }
+  function visitList(all) {
+    var f = S.vf, q = norm(f.q), dq = digits(f.q);
+    var list = all.filter(function (x) {
+      if (q) {      // a search looks through every shop, whatever the filters say
+        var s = x.s;
+        return norm([s.name, s.sub, s.addr, s.city, s.zip].join(' ')).indexOf(q) >= 0 ||
+          (dq.length >= 3 && digits(s.phone).indexOf(dq) >= 0);
+      }
+      if (!inScope(x)) return false;
+      if (f.st === 'todo') return !x.last;
+      if (f.st === 'today') return x.today;
+      if (f.st === 'follow') return x.res === 'later' || x.res === 'interested';
+      if (f.st === 'done') return !!x.last;
+      return true;
+    });
+    var near = f.sort === 'near' && S.here;
+    list.sort(function (a, b) {
+      if (near) {
+        if (a.closed !== b.closed) return a.closed ? 1 : -1;
+        if ((a.dist == null) !== (b.dist == null)) return a.dist == null ? 1 : -1;
+        if (a.dist != null && a.dist !== b.dist) return a.dist - b.dist;
+        return a.s.name.localeCompare(b.s.name);
+      }
+      return CATS.indexOf(a.s.cat) - CATS.indexOf(b.s.cat) || (a.closed === b.closed ? 0 : a.closed ? 1 : -1) ||
+        ZONES.indexOf(a.s.zone) - ZONES.indexOf(b.s.zone) || a.s.name.localeCompare(b.s.name);
+    });
+    return list;
+  }
+  /** Google Maps directions through the next shops nobody has been to today, each to the closest next one. */
+  function routeUrl(list) {
+    var left = list.filter(function (x) { return !x.today && !x.closed && x.s.lat != null; }).slice(0, 40);
+    if (left.length < 2) return null;
+    var at = S.here || left[0].s, stops = [];
+    while (stops.length < 4 && left.length) {
+      var bi = 0;
+      for (var i = 1; i < left.length; i++) if (miles(at, left[i].s) < miles(at, left[bi].s)) bi = i;
+      at = left[bi].s;
+      stops.push(left.splice(bi, 1)[0].s);
+    }
+    var q = function (s) { return shopAddr(s); };
+    var last = stops.pop();
+    return { n: stops.length + 1, url: 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(q(last)) +
+      (stops.length ? '&waypoints=' + encodeURIComponent(stops.map(q).join('|')) : '') };
+  }
+  function progressCard(all) {
+    var sc = all.filter(function (x) { return inScope(x); });
+    var seen = 0, today = 0, inter = 0, cust = 0;
+    sc.forEach(function (x) {
+      if (x.last) seen++;
+      if (x.today) today++;
+      if (x.res === 'interested') inter++;
+      if (x.cust) cust++;
+    });
+    var pct = sc.length ? Math.round(seen * 100 / sc.length) : 0;
+    var where = [S.vf.cat ? t('cat_' + S.vf.cat) : '', S.vf.zone ? t('zone_' + S.vf.zone) : ''].filter(Boolean).join(' · ');
+    return '<div class="lbl">' + h(t('seenOf')) + (where ? ' · ' + h(where) : '') + '</div>' +
+      '<div class="big num"><bdi>' + seen + ' / ' + sc.length + '</bdi></div>' +
+      '<div class="prog"><i style="width:' + pct + '%"></i></div><div class="stats">' +
+      '<span>' + h(t('seenToday')) + ': <b class="num">' + today + '</b></span>' +
+      '<span>' + h(t('interested')) + ': <b class="num">' + inter + '</b></span>' +
+      '<span>' + h(t('customersP')) + ': <b class="num">' + cust + '</b></span></div>';
+  }
+  function visitFilters(all) {
+    var f = S.vf;
+    var zoneScope = all.filter(function (x) { return inScope(x, true, false); });
+    var catScope = all.filter(function (x) { return inScope(x, false, true); });
+    var cats = [''].concat(CATS).map(function (c) {
+      var n = c ? zoneScope.filter(function (x) { return x.s.cat === c; }).length : zoneScope.length;
+      if (c && !n && f.cat !== c) return '';
+      return '<button class="chip' + (f.cat === c ? ' on' : '') + '" data-act="vf" data-k="cat" data-v="' + c + '">' +
+        h(c ? t('cat_' + c) : t('st_all')) + ' <span class="num cnt">' + n + '</span></button>';
+    }).join('');
+    var zones = [''].concat(ZONES).map(function (z) {
+      var n = z ? catScope.filter(function (x) { return x.s.zone === z; }).length : catScope.length;
+      if (z && !n && f.zone !== z) return '';
+      return '<option value="' + z + '"' + (f.zone === z ? ' selected' : '') + '>' + h(z ? t('zone_' + z) : t('allAreas')) + ' (' + n + ')</option>';
+    }).join('');
+    var sts = ['all', 'todo', 'today', 'follow', 'done'].map(function (s) {
+      return '<button class="chip' + (f.st === s ? ' on' : '') + '" data-act="vf" data-k="st" data-v="' + s + '">' + h(t('st_' + s)) + '</button>';
+    }).join('');
+    return '<div class="chips vcats">' + cats + '</div>' +
+      '<div class="vrow"><select class="in" id="vzone" data-in="vzone" aria-label="' + h(t('area')) + '">' + zones + '</select>' +
+      '<div class="seg">' + [['cat', t('sortCat')], ['near', t('sortNear')]].map(function (o) {
+        return '<button data-act="vf" data-k="sort" data-v="' + o[0] + '" class="' + (f.sort === o[0] ? 'on' : '') + '">' +
+          (o[0] === 'near' ? ic('locate') : '') + h(o[1]) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="chips vst">' + sts + '</div>';
+  }
+  function shopCard(x) {
+    var s = x.s, cls = 'shop' + (x.last ? ' seen' : '') + (x.today ? ' seen-today' : '') + (x.closed ? ' closed' : '');
+    var line2 = [s.sub, t('zone_' + s.zone), x.dist != null ? t('miles', x.dist < 10 ? x.dist.toFixed(1) : Math.round(x.dist)) : ''];
+    var seen = x.last ? '<div class="seen-line">' + ic('check') + '<span>' + h(t('seenP')) + '</span><span data-ago="' + h(x.last.at) + '">' +
+      h(ago(x.last.at)) + '</span><bdi>' + h(x.last.by) + '</bdi>' + (x.vs.length > 1 ? '<span>' + h(t('visitsN', x.vs.length)) + '</span>' : '') +
+      resPill(x.res) + '</div>' : '';
+    return '<div class="' + cls + '" id="sh-' + h(s.id) + '">' +
+      '<div class="l1"><a class="nm" href="#/s/' + encodeURIComponent(s.id) + '">' + h(s.name) + '</a>' +
+      '<span class="pill c-' + h(s.cat) + '">' + h(t('cat_' + s.cat)) + '</span>' +
+      (x.cust ? '<span class="pill ok">' + h(t('customerP')) + '</span>' : '') + '</div>' +
+      '<div class="l2">' + bidiJoin(line2) + '</div>' +
+      '<a class="addr" href="' + h(mapsUrl(s)) + '" target="_blank" rel="noopener">' + ic('pin') + '<bdi>' + h(shopAddr(s)) + '</bdi></a>' +
+      seen + (s.flag === 'check' ? '<div class="flag">' + h(t('checkOpen')) + '</div>' : '') +
+      '<div class="acts">' +
+      (s.phone ? '<a class="btn sq" href="' + h(telLink(s.phone)) + '" aria-label="' + h(t('call')) + '">' + ic('phone') + '</a>' : '') +
+      '<a class="btn" href="' + h(dirUrl(s)) + '" target="_blank" rel="noopener">' + ic('dir') + h(t('directions')) + '</a>' +
+      '<button class="btn ' + (x.today ? 'done' : 'primary') + ' went" data-act="went" data-id="' + h(s.id) + '">' + ic('check') + h(t('went')) + '</button>' +
+      '</div></div>';
+  }
+  function shopRows(list) {
+    if (!list.length) {
+      return '<div class="empty">' + ic('pin', 'big-ic') + '<p>' + h(t('noShops')) + '</p>' +
+        '<button class="btn" data-act="vall">' + h(t('allShops')) + '</button></div>';
+    }
+    var out = [], cur = null, near = S.vf.sort === 'near' && S.here;
+    list.forEach(function (x) {
+      if (!near && !S.vf.q && x.s.cat !== cur) {
+        cur = x.s.cat;
+        var n = list.filter(function (y) { return y.s.cat === cur; }).length;
+        out.push('<h3 class="ghead"><span class="dot c-' + h(cur) + '"></span>' + h(t('cat_' + cur)) + '<span class="num">' + n + '</span></h3>');
+      }
+      out.push(shopCard(x));
+    });
+    return out.join('');
+  }
+  function viewVisits() {
+    S.view = 'visits';
+    render(topbar(t('visits'), S.me.name) + '<main>' + (S.err === 'pin' ? banner('bad', t('pinChanged'),
+      '<button class="btn" data-act="repin">' + h(t('enterPin')) + '</button>') : '') +
+      '<div class="today" id="vprog"></div>' +
+      '<button class="btn block new-btn" data-act="addshop">' + ic('plus') + h(t('addShop')) + '</button>' +
+      '<div class="filters" id="vfil"></div>' +
+      '<div class="search">' + ic('search') + '<input class="in" type="search" id="vq" data-in="vq" autocomplete="off" placeholder="' +
+      h(t('searchShops')) + '" value="' + h(S.vf.q) + '"></div>' +
+      '<div id="vroute"></div><div class="vlist" id="vlist"></div></main>' + nav('visits'));
+    paintVisits();
+    // the list sorted by distance needs a fresh place now and then
+    if (S.vf.sort === 'near' && (!S.here || Date.now() - S.here.at > 180000)) locate(paintVisits, !!S.here);
+  }
+  function paintVisits() {
+    if (S.view !== 'visits') return;
+    var all = decorate(), list = visitList(all);
+    var set = function (id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; };
+    set('vprog', progressCard(all));
+    set('vfil', visitFilters(all));
+    var r = routeUrl(list);
+    set('vroute', r ? '<a class="btn blue block route" href="' + h(r.url) + '" target="_blank" rel="noopener">' + ic('dir') + h(t('routeN', r.n)) + '</a>' : '');
+    set('vlist', shopRows(list));
+  }
+  /** Finds where the phone is. quiet: a refresh of an older place, so no messages unless nothing is known. */
+  function locate(done, quiet) {
+    var fail = function () {
+      if (S.here) return;               // keep the last known place
+      toast(t('noLocation'));
+      S.vf.sort = 'cat';
+      saveVf();
+      done();
+    };
+    if (!navigator.geolocation) return fail();
+    if (S.locating) return;
+    S.locating = true;
+    if (!quiet) toast(t('locating'));
+    navigator.geolocation.getCurrentPosition(function (p) {
+      S.locating = false;
+      S.here = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
+      done();
+    }, function () {
+      S.locating = false;
+      fail();
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+  /** Draws the page again after a visit changed, wherever we are. */
+  function repaintVisits() {
+    if (S.view === 'visits') paintVisits();
+    else if (S.view === 'shop') viewShop(S.cur);
+  }
+  function visitSheet(id, sh) {
+    var v = S.visits[id];
+    if (!v) return;
+    var cur = v.result || '';
+    sheet('<h3>' + h(sh ? sh.name : v.name) + '</h3>' +
+      '<p class="small muted vs-when">' + ic('check') + '<span>' + h(t('seenP')) + ' · ' + h(ago(v.at)) + '</span></p>' +
+      '<div class="flabel">' + h(t('howWent')) + '</div>' +
+      '<div class="chips vres">' + RESULTS.map(function (r) {
+        return '<button class="chip' + (cur === r[0] ? ' on' : '') + '" data-s="r" data-v="' + r[0] + '">' + h(t('r_' + r[0])) + '</button>';
+      }).join('') + '</div>' +
+      '<label class="f" style="margin-top:12px"><span>' + h(t('notes')) + ' · ' + h(t('optional')) + '</span>' +
+      '<textarea class="in" id="vs-note" maxlength="300" rows="2" placeholder="' + h(t('visitNotePh')) + '">' + h(v.note || '') + '</textarea></label>' +
+      '<div class="row"><button class="btn" data-s="undo">' + ic('undo') + h(t('undo')) + '</button>' +
+      '<button class="btn primary" data-s="ok">' + h(t('saveBtn')) + '</button></div>',
+    function (k, b, veil, close) {
+      var x = S.visits[id];
+      if (k === 'r') {
+        var val = b.getAttribute('data-v');
+        cur = cur === val ? '' : val;
+        Array.prototype.forEach.call(b.parentNode.children, function (c) { c.classList.toggle('on', c.getAttribute('data-v') === cur); });
+        return;
+      }
+      var note = clean(veil.querySelector('#vs-note').value, 300);
+      close();
+      if (!x) return;
+      if (k === 'undo') {
+        x.removed = true;
+        x._dirty = true;
+        x._rev = (x._rev || 0) + 1;
+        persist();
+        toast(t('visitUndone'));
+        repaintVisits();
+        sync();
+        return;
+      }
+      if (k !== 'ok') return;
+      if ((x.result || '') !== cur || (x.note || '') !== note) {
+        x.result = cur;
+        x.note = note;
+        x._dirty = true;
+        x._rev = (x._rev || 0) + 1;
+        persist();
+        sync();
+      }
+      toast(t('visitSaved'));
+      repaintVisits();
+      if (cur === 'customer' && sh) startOrderFor(sh);
+    }, true);
+  }
+  /** "I went": one tap saves the visit with the time; the sheet after it is for how it went. */
+  function wentTo(sh) {
+    var mine = (visitIndex()[sh.id] || []).filter(function (v) { return norm(v.by) === norm(S.me.name); })[0];
+    if (mine && Date.now() - tms(mine.at) < EDIT_WINDOW) return visitSheet(mine.id, sh);
+    var v = { id: 'v-' + Date.now().toString(36) + '-' + rand4(), shop: sh.id, name: sh.name, cat: sh.cat, address: shopAddr(sh),
+              by: S.me.name, at: new Date().toISOString(), result: '', note: '', _dirty: true, _rev: 1 };
+    S.visits[v.id] = v;
+    persist();
+    repaintVisits();
+    sync();
+    visitSheet(v.id, sh);
+  }
+  function startOrderFor(sh) {
+    var m = findMarket(sh.name);
+    var c = m ? { name: m.name, phone: m.phone || sh.phone || '', address: m.address || shopAddr(sh) }
+              : { name: sh.name, phone: sh.phone || '', address: shopAddr(sh) };
+    var start = function () {
+      S.draft = newDraft(c);
+      saveDraft();
+      go('new/2');
+    };
+    if (draftHasContent(S.draft)) ask(t('confirmDiscard'), t('discard'), true).then(function (yes) { if (yes) start(); });
+    else start();
+  }
+  function viewShop(id) {
+    S.view = 'shop';
+    S.cur = id;
+    var x = decorate().filter(function (y) { return y.s.id === id; })[0];
+    if (!x) return go('visits', true);
+    var s = x.s, web = webUrl(s);
+    var facts = [
+      [t('shopType'), h(t('cat_' + s.cat)) + (s.sub ? ' · ' + h(s.sub) : '')],
+      [t('address'), '<a href="' + h(mapsUrl(s)) + '" target="_blank" rel="noopener"><bdi>' + h(shopAddr(s)) + '</bdi></a>'],
+      [t('area'), h(t('zone_' + s.zone)) + (x.dist != null ? ' · ' + h(t('miles', x.dist < 10 ? x.dist.toFixed(1) : Math.round(x.dist))) : '')]
+    ];
+    if (s.phone) facts.push([t('phone'), '<a class="num" href="' + h(telLink(s.phone)) + '">' + h(s.phone) + '</a>']);
+    if (web) facts.push([t('website'), '<a class="ltr-t" href="' + h(web) + '" target="_blank" rel="noopener">' + h(web.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')) + '</a>']);
+    if (s.note) facts.push([t('notes'), h(s.note)]);
+    if (s.mine && s.by) facts.push(['', h(t('addedBy', s.by))]);
+    var hist = x.vs.length ? x.vs.map(function (v) {
+      var mine = norm(v.by) === norm(S.me.name);
+      var inner = '<span class="vw"><bdi>' + h(v.by) + '</bdi><span data-ago="' + h(v.at) + '">' + h(ago(v.at)) + '</span>' + resPill(v.result) +
+        (v._dirty ? '<span class="pill wait">' + h(t('unsent')) + '</span>' : '') + '</span>' + (v.note ? '<span class="vn">' + h(v.note) + '</span>' : '');
+      return mine ? '<button class="vrow-h mine" data-act="editv" data-id="' + h(v.id) + '" title="' + h(t('yourVisit')) + '">' + inner + ic('edit') + '</button>'
+                  : '<div class="vrow-h">' + inner + '</div>';
+    }).join('') : '<p class="small muted">' + h(t('noVisits')) + '</p>';
+    render(topbar(s.name, t('cat_' + s.cat), 'visits') + '<main>' +
+      '<div class="card shop-head' + (x.cust ? ' cust' : '') + '">' +
+      (x.cust ? '<span class="pill ok">' + h(t('customerP')) + '</span>' : '') +
+      (s.flag === 'check' ? '<div class="flag">' + h(t('checkOpen')) + '</div>' : '') +
+      '<dl class="facts">' + facts.map(function (f) { return '<dt>' + h(f[0]) + '</dt><dd>' + f[1] + '</dd>'; }).join('') + '</dl></div>' +
+      '<button class="btn ' + (x.today ? 'done' : 'primary') + ' big block went" data-act="went" data-id="' + h(s.id) + '">' + ic('check') + h(t('went')) + '</button>' +
+      '<div class="actions">' +
+      '<a class="btn" href="' + h(mapsUrl(s)) + '" target="_blank" rel="noopener">' + ic('pin') + h(t('map')) + '</a>' +
+      '<a class="btn blue" href="' + h(dirUrl(s)) + '" target="_blank" rel="noopener">' + ic('dir') + h(t('directions')) + '</a>' +
+      (s.phone ? '<a class="btn" href="' + h(telLink(s.phone)) + '">' + ic('phone') + h(t('call')) + '</a>' : '') +
+      '<button class="btn gold' + (s.phone ? '' : ' wide') + '" data-act="shoporder">' + ic('plus') + h(t('newOrderHere')) + '</button>' +
+      '</div>' +
+      '<h2 class="sec">' + h(t('visits')) + (x.vs.length ? ' · ' + h(t('visitsN', x.vs.length)) : '') + '</h2>' +
+      '<div class="card vhist">' + hist + '</div>' +
+      (s.mine ? '<div class="actions"><button class="btn" data-act="editshop">' + ic('edit') + h(t('editShop')) + '</button>' +
+        '<button class="btn danger" data-act="rmshop">' + ic('trash') + h(t('removeShop')) + '</button></div>' : '') +
+      '</main>' + nav('visits'));
+  }
+  function shopForm(init) {
+    init = init || {};
+    var cat = CATS.indexOf(init.cat) >= 0 ? init.cat : (S.vf.cat || 'afghan');
+    var field = function (id, label, val, max, extra) {
+      return '<label class="f"><span>' + h(label) + '</span><input class="in" id="' + id + '" maxlength="' + max + '" autocomplete="off" value="' +
+        h(val || '') + '"' + (extra || '') + '></label>';
+    };
+    sheet('<h3>' + h(init.id ? t('editShop') : t('addShop')) + '</h3>' +
+      field('sf-name', t('shopName'), init.name, 80) +
+      '<div class="f"><span class="flabel">' + h(t('shopType')) + '</span><div class="chips" id="sf-cat">' + CATS.map(function (c) {
+        return '<button class="chip' + (c === cat ? ' on' : '') + '" data-s="cat" data-v="' + c + '">' + h(t('cat_' + c)) + '</button>';
+      }).join('') + '</div></div>' +
+      field('sf-sub', t('shopKind') + ' · ' + t('optional'), init.sub, 60) +
+      field('sf-addr', t('address'), init.address, 120) +
+      field('sf-city', t('city'), init.id ? init.city : (init.city || 'Sacramento'), 40) +
+      field('sf-phone', t('phone') + ' · ' + t('optional'), init.phone, 30, ' type="tel" inputmode="tel"') +
+      field('sf-note', t('notes') + ' · ' + t('optional'), init.note, 200) +
+      '<div class="err" id="sf-err"></div>' +
+      '<div class="row"><button class="btn" data-s="no">' + h(t('cancel')) + '</button><button class="btn primary" data-s="ok">' + h(t('saveBtn')) + '</button></div>',
+    function (k, b, v, close) {
+      if (k === 'cat') {
+        cat = b.getAttribute('data-v');
+        Array.prototype.forEach.call(b.parentNode.children, function (c) { c.classList.toggle('on', c === b); });
+        return;
+      }
+      if (k === 'no') return close();
+      var val = function (id, max) { return clean(v.querySelector('#' + id).value, max); };
+      var s = { name: val('sf-name', 80), cat: cat, sub: val('sf-sub', 60), address: val('sf-addr', 120), city: val('sf-city', 40),
+                phone: val('sf-phone', 30), note: val('sf-note', 200) };
+      var err = v.querySelector('#sf-err');
+      if (!s.name) { err.textContent = t('needName'); return; }
+      var dup = allShops().some(function (o) {
+        return o.id !== init.id && nameKey(o.name) === nameKey(s.name) && norm(o.city) === norm(s.city);
+      });
+      if (dup) { err.textContent = t('shopExists'); return; }
+      var id = init.id || ('p-' + Date.now().toString(36) + '-' + rand4());
+      var x = S.shops[id] || { id: id, by: S.me.name };
+      Object.keys(s).forEach(function (f) { x[f] = s[f]; });
+      x._dirty = true;
+      x._rev = (x._rev || 0) + 1;
+      S.shops[id] = x;
+      persist();
+      close();
+      toast(t('shopSaved'));
+      sync();
+      if (init.id) viewShop(id); else go('s/' + encodeURIComponent(id));
+    });
+  }
+
   // ------------------------------------------------------------------ settings
   function viewSettings() {
     S.view = 'settings';
@@ -1380,13 +1945,47 @@
       S.installEvt.prompt();
       S.installEvt = null;
     },
+    // ---- visits
+    went: function (el) { var s = shopById(el.getAttribute('data-id')); if (s) wentTo(s); },
+    vf: function (el) {
+      var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+      S.vf[k] = v;
+      saveVf();
+      paintVisits();
+      if (k === 'sort' && v === 'near') locate(paintVisits);
+    },
+    vall: function () {
+      S.vf.cat = ''; S.vf.zone = ''; S.vf.st = 'all'; S.vf.q = '';
+      saveVf();
+      var q = document.getElementById('vq');
+      if (q) q.value = '';
+      paintVisits();
+    },
+    addshop: function () { shopForm(); },
+    editshop: function () { var s = S.shops[S.cur]; if (s) shopForm(s); },
+    rmshop: function () {
+      ask(t('confirmRemoveShop'), t('removeShop'), true).then(function (yes) {
+        var s = S.shops[S.cur];
+        if (!yes || !s) return;
+        s.removed = true;
+        s._dirty = true;
+        s._rev = (s._rev || 0) + 1;
+        persist();
+        sync();
+        toast(t('shopRemoved'));
+        back('visits');
+      });
+    },
+    editv: function (el) { var v = S.visits[el.getAttribute('data-id')]; if (v) visitSheet(v.id, shopById(v.shop)); },
+    shoporder: function () { var s = shopById(S.cur); if (s) startOrderFor(s); },
     signout: function () {
       var n = pending();
       if (n) return toast(t('cantSignOut', n));
       ask(t('confirmSignOut'), t('signOut'), true).then(function (yes) {
         if (!yes) return;
-        [K.me, K.orders, K.pool, K.customers, K.since, K.full, K.last, K.draft, K.printq, K.delq].forEach(function (k) { store(k, null); });
+        [K.me, K.orders, K.pool, K.customers, K.since, K.full, K.last, K.draft, K.printq, K.delq, K.visits, K.shops, K.vf].forEach(function (k) { store(k, null); });
         S.me = null; S.orders = {}; S.pool = []; S.customers = []; S.since = ''; S.fullAt = 0; S.lastSync = 0; S.draft = null; S.printQ = []; S.delQ = [];
+        S.visits = {}; S.shops = {}; S.vf = { cat: '', zone: '', st: 'all', sort: 'cat', q: '' }; S.here = null;
         S.err = '';
         go('', true);
       });
@@ -1415,6 +2014,8 @@
     if (!k) return;
     var d = S.draft, id = el.getAttribute('data-id');
     if (k === 'q') { S.filt.q = el.value; paintHome(); return; }
+    if (k === 'vq') { S.vf.q = el.value; paintVisits(); return; }
+    if (k === 'vzone') return;      // handled on 'change'
     if (k === 'mq') { S.mq = el.value; document.getElementById('mlist').innerHTML = marketRows(d, el.value); return; }
     if (k === 'mq2') { document.getElementById('mlist2').innerHTML = marketCards(marketIndex(), el.value); return; }
     if (!d) return;
@@ -1432,8 +2033,13 @@
     if (k === 'notes') { d.notes = el.value; saveDraft(); return; }
     if (k === 'date') { var dt = fromIso(el.value); if (dt) { d.date = dt; saveDraft(); } return; }
   });
+  $app.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.getAttribute && el.getAttribute('data-in') === 'vzone') { S.vf.zone = el.value; saveVf(); paintVisits(); }
+  });
   $app.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
+    if (e.target.id === 'vq') { e.preventDefault(); e.target.blur(); return; }
     if (e.target.id === 'su-pin' || e.target.id === 'su-name') { e.preventDefault(); var b = document.querySelector('[data-act="start"]'); if (b) b.click(); }
     if (e.target.getAttribute('data-in') === 'qty') e.target.blur();
   });
@@ -1446,12 +2052,19 @@
     if (!document.hidden && S.me && Date.now() - S.lastSync > 20000) sync();
   });
   setInterval(function () { if (!document.hidden && S.me && navigator.onLine) sync(); }, 90000);
+  // "went 5 minutes ago" keeps counting while the page stays open
+  setInterval(function () {
+    if (document.hidden) return;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ago]'), function (el) { el.textContent = ago(el.getAttribute('data-ago')); });
+  }, 60000);
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.installEvt = e; });
   window.addEventListener('storage', function (e) {
     // the app open in two tabs: keep them the same
     if (e.key === K.orders) { S.orders = load(K.orders, {}); refresh(); }
     if (e.key === K.pool) S.pool = load(K.pool, []);
     if (e.key === K.delq) S.delQ = load(K.delq, []);
+    if (e.key === K.visits) { S.visits = load(K.visits, {}); refresh(); }
+    if (e.key === K.shops) { S.shops = load(K.shops, {}); refresh(); }
   });
 
   applyLang();
