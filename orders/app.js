@@ -570,6 +570,7 @@
     if (depth() > 0) history.back(); else go(fallback || '', true);
   }
   function route() {
+    if (reloadIfNew()) return;
     var parts = location.hash.replace(/^#\/?/, '').split('/').map(function (p) {
       try { return decodeURIComponent(p); } catch (e) { return p; }
     });
@@ -603,6 +604,32 @@
     window.scrollTo(0, y);
   }
   function render(html) { $app.innerHTML = html; }
+
+  // ------------------------------------------------------------------ new versions
+  // A page left open (a Safari tab, the app on the home screen) keeps the code it started with, so a
+  // new version never showed until someone reloaded by hand. Now the app asks for one each time it comes
+  // back to the front, and when the new files are in it starts again with them - never on the order
+  // screens, during setup, with a sheet open, while someone types or while a sync is on its way.
+  var UPD = { sw: null, reg: null, asked: 0 };
+  function newVersion() {
+    var c = 'serviceWorker' in navigator ? navigator.serviceWorker.controller : null;
+    return !!(UPD.sw && c && c !== UPD.sw);
+  }
+  function askUpdate() {
+    if (!UPD.reg || Date.now() - UPD.asked < 60000) return;
+    UPD.asked = Date.now();
+    UPD.reg.update().catch(function () {});
+  }
+  function reloadIfNew() {
+    if (!newVersion() || document.hidden || S.syncing || !S.me) return false;
+    var at = location.hash.replace(/^#\/?/, '').split('/')[0];       // where the app is going right now
+    var a = document.activeElement;
+    if (at === 'new' || at === 'setup' || document.querySelector('.veil') ||
+        (a && $app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false;
+    UPD.sw = null;                                                     // once
+    location.reload();
+    return true;
+  }
 
   // ------------------------------------------------------------------ shared pieces
   function syncBadge() {
@@ -2049,7 +2076,9 @@
   window.addEventListener('online', function () { paintSync(); sync(); });
   window.addEventListener('offline', paintSync);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && S.me && Date.now() - S.lastSync > 20000) sync();
+    if (document.hidden || reloadIfNew()) return;
+    askUpdate();
+    if (S.me && Date.now() - S.lastSync > 20000) sync();
   });
   setInterval(function () { if (!document.hidden && S.me && navigator.onLine) sync(); }, 90000);
   // "went 5 minutes ago" keeps counting while the page stays open
@@ -2073,7 +2102,12 @@
   route();
   if (S.me) sync();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    UPD.sw = navigator.serviceWorker.controller;          // none on the very first visit of a phone
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!UPD.sw) { UPD.sw = navigator.serviceWorker.controller; return; }   // that first one brings nothing new
+      reloadIfNew();
+    });
+    navigator.serviceWorker.register('sw.js').then(function (reg) { UPD.reg = reg; }).catch(function () {});
   }
   window.TajApp = { state: S, sync: sync, version: CAT.version };   // for tests
 })();
