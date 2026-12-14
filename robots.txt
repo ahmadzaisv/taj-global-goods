@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
+Disallow: /orders/
 Sitemap: https://www.tajglobalgoods.com/sitemap.xml
