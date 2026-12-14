@@ -9,7 +9,7 @@
   var POOL_TARGET = 8, POOL_LOW = 3, MAX_LINES = 9;
   var K = { me: 'taj.me', lang: 'taj.lang', orders: 'taj.orders', pool: 'taj.pool', customers: 'taj.customers',
             since: 'taj.since', full: 'taj.full', last: 'taj.last', draft: 'taj.draft', filt: 'taj.filt',
-            api: 'taj.api', printq: 'taj.printq', lastName: 'taj.lastName' };
+            api: 'taj.api', printq: 'taj.printq', lastName: 'taj.lastName', delq: 'taj.delq' };
   var PAYS = [['', 'notPaid'], ['Cash', 'cash'], ['Zelle', ''], ['Check', 'check']];
   var TERMS = [['Due on receipt', 'dueNow'], ['Net 7', 7], ['Net 15', 15], ['Net 30', 30]];
 
@@ -77,7 +77,14 @@
       noPinSet: 'په شیټ کې لا PIN نه دی ټاکل شوی.', needNet: 'د لومړي ځل لپاره انټرنېټ ته اړتیا ده.',
       noApi: 'د سرور پته لا نه ده ټاکل شوې.', serverErr: 'سرور ځواب ورنه کړ. بیا هڅه وکړئ.',
       pinChanged: 'د ټیم PIN بدل شوی. نوی PIN ولیکئ.', enterPin: 'نوی PIN', needYourName: 'خپل نوم ولیکئ.',
-      storageFull: 'د تلیفون حافظه ډکه ده.'
+      storageFull: 'د تلیفون حافظه ډکه ده.',
+      deliverBtn: 'تحویل شو', undeliverBtn: 'تحویل بېرته', deliveredP: 'تحویل شوی', deliveredAt: 'تحویل',
+      notDelivered: 'لا نه دی تحویل شوی', markedDelivered: 'تحویل ثبت شو', unmarkedDelivered: 'تحویل بېرته واخیستل شو',
+      toDeliver: 'نه دي تحویل شوي', anyStatus: 'ټول',
+      againBtn: 'بیا همدا ارډر', againFrom: function (n) { return 'له ' + n + ' څخه نوی ارډر جوړ شو. شمېرې وګورئ.'; },
+      deleteBtn: 'ارډر ړنګ کړئ',
+      confirmDelete: function (n) { return n + ' بشپړ ړنګوئ؟ له شیټ او ټولو تلیفونونو څخه وځي. که اینوایس مارکېټ ته ورکړل شوی وي، «لغوه» ښه ده.'; },
+      deleted: 'ارډر ړنګ شو', goneElsewhere: function (n) { return n + ' په بل تلیفون کې ړنګ شوی و.'; }
     },
     en: {
       orders: 'Orders', markets: 'Markets', settings: 'Settings',
@@ -141,7 +148,14 @@
       noPinSet: 'No PIN is set in the sheet yet.', needNet: 'The first time you need the internet.',
       noApi: 'The server address is not set yet.', serverErr: 'The server did not answer. Try again.',
       pinChanged: 'The team PIN has changed. Type the new PIN.', enterPin: 'New PIN', needYourName: 'Type your name.',
-      storageFull: 'The phone storage is full.'
+      storageFull: 'The phone storage is full.',
+      deliverBtn: 'Delivered', undeliverBtn: 'Undo delivered', deliveredP: 'Delivered', deliveredAt: 'Delivered',
+      notDelivered: 'Not delivered yet', markedDelivered: 'Marked as delivered', unmarkedDelivered: 'Delivery mark removed',
+      toDeliver: 'Not delivered', anyStatus: 'Any',
+      againBtn: 'Order again', againFrom: function (n) { return 'New order made from ' + n + '. Check the numbers.'; },
+      deleteBtn: 'Delete order',
+      confirmDelete: function (n) { return 'Delete ' + n + ' for good? It leaves the sheet and every phone. If the market already has the invoice, Cancel is better.'; },
+      deleted: 'Order deleted', goneElsewhere: function (n) { return n + ' was deleted on another phone.'; }
     }
   };
   var lang = load(K.lang, 'ps') === 'en' ? 'en' : 'ps';
@@ -200,6 +214,17 @@
     if (mdy(d) !== mdy(new Date())) { o.month = 'short'; o.day = 'numeric'; }
     return d.toLocaleString('en-US', o);
   }
+  /** A time the way the sheet keeps it: "MM/dd/yyyy HH:mm". */
+  function stampNow() { var d = new Date(); return mdy(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  /** "12/13/2026 16:49" -> "Today 4:49 PM" / "Dec 12, 2026 4:49 PM"; anything else is shown as it is. */
+  function stampLabel(s) {
+    var m = /^(\d{2}\/\d{2}\/\d{4}) (\d{2}):(\d{2})$/.exec(String(s || ''));
+    if (!m) return String(s || '');
+    var hh = +m[2], ap = hh < 12 ? 'AM' : 'PM';
+    var time = ((hh % 12) || 12) + ':' + m[3] + ' ' + ap;
+    var d = todayNum() - dayNum(m[1]);
+    return (d === 0 ? t('today') : d === 1 ? t('yesterday') : INV.longDate(m[1])) + ' ' + time;
+  }
   function waNumber(p) { var d = digits(p); return d.length === 10 ? '1' + d : d; }
   function waLink(phone, text) {
     return 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text);
@@ -233,7 +258,10 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
     chev: '<path d="M9 18l6-6-6-6"/>',
     sync: '<path d="M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0 1 14.8-3.4L23 10M1 14l4.7 4.4A9 9 0 0 0 20.5 15"/>',
-    sheet: '<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/>'
+    sheet: '<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/>',
+    truck: '<path d="M1 4h14v12H1zM15 9h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/>',
+    repeat: '<path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'
   };
   function ic(name, cls) {
     return '<svg class="svg ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
@@ -253,19 +281,29 @@
   var S = {
     me: load(K.me, null), orders: load(K.orders, {}), pool: load(K.pool, []), customers: load(K.customers, []),
     since: load(K.since, ''), fullAt: load(K.full, 0), lastSync: load(K.last, 0), draft: load(K.draft, null),
-    filt: load(K.filt, { who: 'all', when: 'week', q: '' }), printQ: load(K.printq, []),
+    filt: load(K.filt, { who: 'all', when: 'week', q: '', st: 'all' }), printQ: load(K.printq, []),
+    delQ: load(K.delq, []),     // orders deleted on this phone that the sheet does not know about yet
     syncing: false, again: false, err: '', view: '', cur: '', mq: '', installEvt: null
   };
   S.filt.q = '';
+  if (!S.filt.st) S.filt.st = 'all';
   function persist() {
     store(K.orders, S.orders); store(K.pool, S.pool); store(K.customers, S.customers); store(K.since, S.since);
-    store(K.full, S.fullAt); store(K.last, S.lastSync); store(K.printq, S.printQ);
+    store(K.full, S.fullAt); store(K.last, S.lastSync); store(K.printq, S.printQ); store(K.delq, S.delQ);
   }
   function saveDraft() { store(K.draft, S.draft); }
+  function saveFilt() { store(K.filt, { who: S.filt.who, when: S.filt.when, q: '', st: S.filt.st }); }
   function allOrders() { return Object.keys(S.orders).map(function (k) { return S.orders[k]; }); }
   function dirtyOrders() { return allOrders().filter(function (o) { return o._dirty; }); }
   function pending() {
-    return dirtyOrders().length + S.customers.filter(function (c) { return c._dirty; }).length;
+    return dirtyOrders().length + S.delQ.length + S.customers.filter(function (c) { return c._dirty; }).length;
+  }
+  function deleting(num) { return S.delQ.some(function (d) { return d.number === num; }); }
+  /** Takes an order off this phone (deleted here or on another phone). */
+  function dropOrder(num) {
+    delete S.orders[num];
+    S.printQ = S.printQ.filter(function (n) { return n !== num; });
+    if (S.draft && S.draft.editing === num) { S.draft = null; saveDraft(); }
   }
   function product(id) {
     for (var i = 0; i < CAT.products.length; i++) if (CAT.products[i].id === id) return CAT.products[i];
@@ -295,7 +333,7 @@
   function wire(o) {
     return {
       number: o.number, date: o.date, seller: o.seller, customer: o.customer, discount: o.discount || 0,
-      terms: o.terms, payment: o.payment, status: o.status, notes: o.notes,
+      terms: o.terms, payment: o.payment, status: o.status, notes: o.notes, delivered: o.delivered || '',
       lines: o.lines.map(function (l) {
         return { id: l.id, item: l.item, dari: l.dari, cartons: l.cartons, lb: l.lb, price: l.price };
       })
@@ -305,10 +343,12 @@
     var seen = {};
     (res.orders || []).forEach(function (so) {
       seen[so.number] = 1;
+      if (deleting(so.number)) return;          // deleted here; the sheet hears it with the next sync
       var lo = S.orders[so.number];
       if (lo && lo._dirty) return;              // a change made on this phone wins until the sheet has it
       S.orders[so.number] = so;
     });
+    (res.deleted || []).forEach(function (n) { if (S.orders[n]) dropOrder(n); });
     if (full && (res.orders || []).length < 500) {
       Object.keys(S.orders).forEach(function (n) {
         if (!seen[n] && !S.orders[n]._dirty) delete S.orders[n];   // removed from the sheet by hand
@@ -333,26 +373,35 @@
     paintSync();
     var full = opts.full || !S.since || Date.now() - S.fullAt > 6 * 3600e3;
     var sentOrders = dirtyOrders().slice(0, 40);
+    var sentDel = S.delQ.slice(0, 10);
     var sentCust = S.customers.filter(function (c) { return c._dirty; }).slice(0, 10);
     var revs = sentOrders.map(function (o) { return o._rev; });
     var ops = sentOrders.map(function (o) { return { type: 'save', order: wire(o) }; }).concat(
+      sentDel.map(function (d) { return { type: 'delete', number: d.number, order: d.order }; }),
       sentCust.map(function (c) { return { type: 'customer', customer: { name: c.name, phone: c.phone, address: c.address } }; }));
     var want = Math.max(0, POOL_TARGET - S.pool.length);
     S.running = post({ pin: S.me.pin, action: 'sync', seller: S.me.name, since: full ? '' : S.since, want: want, ops: ops })
       .then(function (res) {
         if (!res || !res.ok) { S.err = errKey(res); return; }
         S.err = '';
+        var gone = [];
         (res.results || []).forEach(function (r, i) {
+          var j = i - sentOrders.length, k = j - sentDel.length;
           if (i < sentOrders.length) {
             var o = S.orders[sentOrders[i].number];
             if (!o) return;
             if (r.ok) { if (o._rev === revs[i]) delete o._dirty; delete o._error; }
+            else if (r.error === 'deleted') { gone.push(o.number); dropOrder(o.number); }   // deleted on another phone
             else o._error = r.message || r.error || 'error';
+          } else if (j < sentDel.length) {
+            // the sheet's answer is final either way (done, or a number it can never take)
+            S.delQ = S.delQ.filter(function (d) { return d.number !== sentDel[j].number; });
           } else {
-            var c = sentCust[i - sentOrders.length];
+            var c = sentCust[k];
             if (c && r.ok) delete c._dirty;
           }
         });
+        if (gone.length) toast(t('goneElsewhere', gone.join(', ')));
         (res.numbers || []).forEach(function (n) {
           if (S.pool.indexOf(n) < 0 && !S.orders[n]) S.pool.push(n);
         });
@@ -364,7 +413,7 @@
       .then(function () {
         S.syncing = false;
         refresh();
-        var more = sentOrders.length === 40 && S.err === '';
+        var more = S.err === '' && (sentOrders.length === 40 || sentDel.length === 10);
         if (S.again || more) { S.again = false; return sync(); }
       });
     return S.running;
@@ -451,12 +500,13 @@
     }).join('') + '</div>';
   }
   function sumUp(list) {
-    var s = { n: 0, cartons: 0, lb: 0, total: 0, unpaid: 0 };
+    var s = { n: 0, cartons: 0, lb: 0, total: 0, unpaid: 0, open: 0 };
     list.forEach(function (o) {
       if (o.status === 'Void') return;
       var x = INV.totals(o);
       s.n++; s.cartons += x.cartons; s.lb += x.lb; s.total += x.total;
       if (!o.payment) s.unpaid += x.total;
+      if (!o.delivered) s.open++;
     });
     s.cartons = round2(s.cartons); s.lb = round2(s.lb); s.total = round2(s.total); s.unpaid = round2(s.unpaid);
     return s;
@@ -473,6 +523,7 @@
     if (o.status === 'Void') pills.push(['grey', t('voidP')]);
     else if (o.payment) pills.push(['ok', payLabel(o.payment)]);
     else pills.push(['red', t('unpaidP')]);
+    if (o.delivered && o.status !== 'Void') pills.push(['blue', t('deliveredP')]);
     if (o.printed && o.status !== 'Void') pills.push(['gold', t('printedP')]);
     return '<a class="oc' + (o.status === 'Void' ? ' void' : '') + (o._dirty ? ' unsent' : '') + '" href="#/o/' + encodeURIComponent(o.number) + '">' +
       '<div class="l1"><span class="who">' + h(o.customer && o.customer.name) + '</span><span class="amt num">' + money(x.total) + '</span></div>' +
@@ -553,6 +604,8 @@
     var f = S.filt, tn = todayNum(), q = norm(f.q);
     return sortOrders(allOrders().filter(function (o) {
       if (f.who === 'mine' && norm(o.seller) !== norm(S.me.name)) return false;
+      if (f.st === 'unpaid' && (o.payment || o.status === 'Void')) return false;
+      if (f.st === 'open' && (o.delivered || o.status === 'Void')) return false;
       if (q) return norm(o.customer && o.customer.name).indexOf(q) >= 0 || norm(o.number).indexOf(q) >= 0;
       var d = tn - dayNum(o.date);
       if (f.when === 'today' && d !== 0) return false;
@@ -580,14 +633,18 @@
     var f = S.filt, s = sumUp(list);
     var lbl = f.q ? t('sumFound') : f.when === 'today' ? t('sumToday') : f.when === 'week' ? t('sumWeek') : t('sumAll');
     if (f.who === 'mine') lbl += ' · ' + t('mine');
+    if (f.st === 'unpaid') lbl += ' · ' + t('unpaid');
+    if (f.st === 'open') lbl += ' · ' + t('toDeliver');
     return '<div class="lbl">' + h(lbl) + '</div><div class="big num">' + money(s.total) + '</div><div class="stats">' +
       '<span>' + h(t('ordersN', s.n)) + '</span><span>' + h(t('cartonsN', fmt(s.cartons))) + '</span><span>' + h(t('lbN', fmt(s.lb))) + '</span>' +
-      (s.unpaid ? '<span>' + h(t('unpaid')) + ': <b class="num">' + money(s.unpaid) + '</b></span>' : '') + '</div>';
+      (s.unpaid ? '<span>' + h(t('unpaid')) + ': <b class="num">' + money(s.unpaid) + '</b></span>' : '') +
+      (s.open && f.st !== 'open' ? '<span>' + h(t('toDeliver')) + ': <b class="num">' + s.open + '</b></span>' : '') + '</div>';
   }
   function orderList(list) {
     if (!list.length) {
+      var narrowed = S.filt.when !== 'all' || S.filt.q || S.filt.st !== 'all';
       return '<div class="empty">' + ic('list', 'big-ic') + '<p>' + h(t('noOrders')) + '</p>' +
-        (S.filt.when !== 'all' || S.filt.q ? '<button class="btn" data-act="showall">' + h(t('allOrders')) + '</button>' : '') + '</div>';
+        (narrowed ? '<button class="btn" data-act="showall">' + h(t('allOrders')) + '</button>' : '') + '</div>';
     }
     return list.slice(0, 300).map(orderCard).join('');
   }
@@ -604,6 +661,7 @@
       '<button class="btn gold big block new-btn" data-act="new">' + ic('plus') + h(t('newOrder')) + '</button>' +
       '<div class="filters">' + seg('when', [['today', t('today')], ['week', t('week')], ['all', t('all')]]) +
       seg('who', [['all', t('everyone')], ['mine', t('mine')]]) +
+      seg('st', [['all', t('anyStatus')], ['unpaid', t('unpaid')], ['open', t('toDeliver')]]) +
       '<div class="search">' + ic('search') + '<input class="in" type="search" id="q" data-in="q" autocomplete="off" placeholder="' + h(t('search')) +
       '" value="' + h(f.q) + '"></div></div>' +
       '<div class="olist" id="olist">' + orderList(list) + '</div></main>' + nav(''));
@@ -935,7 +993,8 @@
       [t('terms'), h(termsLabel(o.terms))],
       [t('date'), h(INV.longDate(o.date))],
       [t('takenBy'), h(o.seller)],
-      [t('printedAt'), o.printed ? '<span class="num">' + h(o.printed) + '</span>' : h(t('notPrinted'))]
+      [t('deliveredAt'), o.delivered ? '<span class="pill blue">' + h(stampLabel(o.delivered)) + '</span>' : isVoid ? '—' : h(t('notDelivered'))],
+      [t('printedAt'), o.printed ? '<span class="num">' + h(stampLabel(o.printed)) + '</span>' : h(t('notPrinted'))]
     ];
     if (c.phone) facts.push([t('phone'), '<a class="num" href="' + h(telLink(c.phone)) + '">' + h(c.phone) + '</a>']);
     if (c.address) facts.push([t('address'), h(c.address)]);
@@ -943,19 +1002,31 @@
     var b = '';
     if (o._error) b = banner('bad', t('errLong', o._error));
     else if (o._dirty) b = banner('warn', t('unsentLong'));
+    function btn(act, cls, icon, label) {
+      return '<button class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '">' + ic(icon) + h(label) + '</button>';
+    }
+    var btns = [
+      '<button class="btn" data-act="share" data-kind="png">' + ic('image') + h(t('sendPic')) + '</button>',
+      '<a class="btn" href="' + h(waLink(c.phone, waText(o))) + '" target="_blank" rel="noopener">' + ic('chat') + h(t('waText')) + '</a>',
+      btn('print', '', 'print', t('print'))
+    ];
+    if (!isVoid) {
+      btns.push(o.delivered ? btn('undeliver', '', 'undo', t('undeliverBtn')) : btn('deliver', 'blue', 'truck', t('deliverBtn')));
+      btns.push(btn('pay', 'gold', 'money', t('payBtn')));
+      btns.push(btn('edit', '', 'edit', t('editBtn')));
+    }
+    btns.push(btn('again', '', 'repeat', t('againBtn')));
+    btns.push(isVoid ? btn('restore', '', 'undo', t('restore')) : btn('void', 'danger', 'x', t('voidBtn')));
+    // an odd last button takes the whole row so the grid has no hole
+    if (btns.length % 2) btns[btns.length - 1] = btns[btns.length - 1].replace('class="btn', 'class="btn wide');
     render(topbar(o.number, c.name, '') + '<main>' + b +
       '<div class="inv-wrap"><img class="inv-img" id="invimg" alt="' + h(o.number) + '"><div class="spin" id="invspin">' + h(t('preparing')) + '</div></div>' +
       '<div class="actions">' +
       '<button class="btn wa big wide" data-act="share" data-kind="pdf">' + ic('share') + h(t('sendPdf')) + ' (PDF)</button>' +
-      '<button class="btn" data-act="share" data-kind="png">' + ic('image') + h(t('sendPic')) + '</button>' +
-      '<a class="btn" href="' + h(waLink(c.phone, waText(o))) + '" target="_blank" rel="noopener">' + ic('chat') + h(t('waText')) + '</a>' +
-      '<button class="btn" data-act="print">' + ic('print') + h(t('print')) + '</button>' +
-      (isVoid ? '' : '<button class="btn" data-act="edit">' + ic('edit') + h(t('editBtn')) + '</button>') +
-      (isVoid ? '' : '<button class="btn gold" data-act="pay">' + ic('money') + h(t('payBtn')) + '</button>') +
-      (isVoid ? '<button class="btn" data-act="restore">' + ic('undo') + h(t('restore')) + '</button>'
-              : '<button class="btn danger" data-act="void">' + ic('x') + h(t('voidBtn')) + '</button>') +
+      btns.join('') +
       '</div><h2></h2><div class="card"><dl class="facts">' +
-      facts.map(function (f) { return '<dt>' + h(f[0]) + '</dt><dd>' + f[1] + '</dd>'; }).join('') + '</dl></div></main>' + nav(''));
+      facts.map(function (f) { return '<dt>' + h(f[0]) + '</dt><dd>' + f[1] + '</dd>'; }).join('') + '</dl></div>' +
+      '<button class="btn danger block del" data-act="del">' + ic('trash') + h(t('deleteBtn')) + '</button></main>' + nav(''));
     prepare(o).then(function (cc) {
       var img = document.getElementById('invimg'), sp = document.getElementById('invspin');
       if (img && S.cur === num) { img.src = cc.url; if (sp) sp.parentNode.removeChild(sp); }
@@ -1150,13 +1221,16 @@
     },
     repin: function () { go('setup'); },
     filt: function (el) {
-      S.filt[el.getAttribute('data-k')] = el.getAttribute('data-v');
-      store(K.filt, { who: S.filt.who, when: S.filt.when, q: '' });
+      var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+      S.filt[k] = v;
+      // "not paid" / "not delivered" are about old orders too
+      if (k === 'st' && v !== 'all') S.filt.when = 'all';
+      saveFilt();
       viewHome();
     },
     showall: function () {
-      S.filt.when = 'all'; S.filt.q = '';
-      store(K.filt, { who: S.filt.who, when: 'all', q: '' });
+      S.filt.when = 'all'; S.filt.q = ''; S.filt.st = 'all';
+      saveFilt();
       viewHome();
     },
     'new': function () {
@@ -1250,6 +1324,42 @@
       else start();
     },
     pay: function () { payDialog(S.cur); },
+    deliver: function () {
+      var num = S.cur, o = S.orders[num];
+      if (!o) return;
+      changeOrder(num, function (x) { x.delivered = stampNow(); }, t('markedDelivered'));
+      // handing the goods over is when the money usually comes
+      if (!o.payment) payDialog(num);
+    },
+    undeliver: function () { changeOrder(S.cur, function (o) { o.delivered = ''; }, t('unmarkedDelivered')); },
+    again: function () {
+      var o = S.orders[S.cur];
+      if (!o) return;
+      var start = function () {
+        var d = draftFromOrder(o);
+        d.editing = ''; d.from = ''; d.payment = ''; d.discount = ''; d.notes = ''; d.date = mdy(new Date());
+        S.draft = d;
+        saveDraft();
+        go('new/2');
+        toast(t('againFrom', o.number));
+      };
+      if (draftHasContent(S.draft)) {
+        ask(t('confirmDiscard'), t('discard'), true).then(function (yes) { if (yes) start(); });
+      } else start();
+    },
+    del: function () {
+      var num = S.cur, o = S.orders[num];
+      if (!o) return;
+      ask(t('confirmDelete', num), t('deleteBtn'), true).then(function (yes) {
+        if (!yes || !S.orders[num]) return;
+        if (!deleting(num)) S.delQ.push({ number: num, order: wire(o) });
+        dropOrder(num);
+        persist();
+        toast(t('deleted'));
+        back('');
+        sync();
+      });
+    },
     'void': function () {
       ask(t('confirmVoid'), t('voidBtn'), true).then(function (yes) {
         if (yes) changeOrder(S.cur, function (o) { o.status = 'Void'; o.printed = ''; }, t('voided'));
@@ -1275,8 +1385,8 @@
       if (n) return toast(t('cantSignOut', n));
       ask(t('confirmSignOut'), t('signOut'), true).then(function (yes) {
         if (!yes) return;
-        [K.me, K.orders, K.pool, K.customers, K.since, K.full, K.last, K.draft, K.printq].forEach(function (k) { store(k, null); });
-        S.me = null; S.orders = {}; S.pool = []; S.customers = []; S.since = ''; S.fullAt = 0; S.lastSync = 0; S.draft = null; S.printQ = [];
+        [K.me, K.orders, K.pool, K.customers, K.since, K.full, K.last, K.draft, K.printq, K.delq].forEach(function (k) { store(k, null); });
+        S.me = null; S.orders = {}; S.pool = []; S.customers = []; S.since = ''; S.fullAt = 0; S.lastSync = 0; S.draft = null; S.printQ = []; S.delQ = [];
         S.err = '';
         go('', true);
       });
@@ -1341,6 +1451,7 @@
     // the app open in two tabs: keep them the same
     if (e.key === K.orders) { S.orders = load(K.orders, {}); refresh(); }
     if (e.key === K.pool) S.pool = load(K.pool, []);
+    if (e.key === K.delq) S.delQ = load(K.delq, []);
   });
 
   applyLang();
