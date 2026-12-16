@@ -10,7 +10,7 @@
   var SANS = 'Inter, "Noto Sans Arabic", system-ui, sans-serif';
   var SERIF = 'Cormorant, Georgia, "Times New Roman", serif';
   var DARI = '"Noto Sans Arabic", Tahoma, sans-serif';
-  var W = 800, H = 516, M = 22, LINES = 9;
+  var W = 800, H = 530, M = 22, LINES = 9;
   // Column edges, in the same proportions as the Excel columns A..G (10, 25, 17, 9.5, 9, 9.5, 13)
   var U = (W - 2 * M) / 93;
   var X = [0, 10, 35, 52, 61.5, 70.5, 80, 93].map(function (u) { return M + u * U; });
@@ -185,6 +185,18 @@
     txt(x, money(t.total), R - 8, B + 53.5, { font: '700 15px ' + SANS, color: '#ffffff', align: 'right' });
     line(x, X[4], B + 92, R, '#7f7f7f', 0.8);
     txt(x, 'Received by (name, signature & date)', X[4], B + 101, { font: '400 9px ' + SANS, color: GREY });
+
+    // Where payments are mailed (business.json remit_street / remit_city), like the Excel invoice
+    if (biz.remit_street) {
+      var lead = 'PLEASE REMIT PAYMENT TO:   ', leadFont = '700 8.5px ' + SANS, remitFont = '700 10px ' + SANS;
+      var remit = [biz.name || 'Taj Global Goods', biz.remit_street, biz.remit_city].filter(Boolean).join('  ·  ');
+      x.font = leadFont;
+      var lw = x.measureText(lead).width;
+      x.font = remitFont;
+      var fx = (W - lw - x.measureText(remit).width) / 2, fy = B + BH + 14;
+      txt(x, lead, fx, fy, { font: leadFont, color: GOLD });
+      txt(x, remit, fx + lw, fy, { font: remitFont, color: DEEP });
+    }
 
     if (o.status === 'Void') {
       x.save();

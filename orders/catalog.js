@@ -14,7 +14,9 @@ window.TAJ_ORDERS = {
   "email": "info.ssamim@gmail.com",
   "website": "https://www.tajglobalgoods.com/",
   "site_name": "www.tajglobalgoods.com",
-  "whatsapp": "916-224-2856"
+  "whatsapp": "916-224-2856",
+  "remit_street": "1530 Fulton Ave Apt 52",
+  "remit_city": "Sacramento, CA 95825"
  },
  "products": [
   {
@@ -90,5 +92,5 @@ window.TAJ_ORDERS = {
    "img": ""
   }
  ],
- "version": "d6b6211c8d"
+ "version": "0ee7493a61"
 };

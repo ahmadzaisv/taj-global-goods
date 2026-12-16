@@ -1,11 +1,11 @@
 /* Made by build_orders.py - keeps Taj Orders working without internet. */
-var VERSION = 'taj-orders-d6b6211c8d';
+var VERSION = 'taj-orders-0ee7493a61';
 var FILES = [
  "./",
- "app.css?v=e5ff033149",
- "catalog.js?v=5f4e3ea7a9",
+ "app.css?v=ad031a744e",
+ "catalog.js?v=4909b0a8dc",
  "markets.js?v=fd54970c92",
- "invoice.js?v=fa53c87292",
+ "invoice.js?v=1f770435a7",
  "app.js?v=685fcae6f8",
  "img/logo.png",
  "img/p-black-mulberries.jpg",

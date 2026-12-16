@@ -402,5 +402,6 @@ div.f { margin-bottom: 12px; }
   #print-area .half { height: 5.5in; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; break-inside: avoid; }
   #print-area .half.second { border-top: 1px dashed #999; }
   #print-area img { width: 8in; height: auto; }
-  #print-area .cut { position: absolute; top: -1px; left: .35in; font: 9px Inter, sans-serif; color: #888; background: #fff; padding: 0 4px; transform: translateY(-50%); }
+  /* just under the dashed line: .half cuts off anything above its top edge */
+  #print-area .cut { position: absolute; top: 2px; left: .35in; z-index: 1; font: 9px Inter, sans-serif; color: #888; background: #fff; padding: 0 4px; }
 }
